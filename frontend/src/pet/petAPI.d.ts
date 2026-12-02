@@ -59,7 +59,7 @@ export interface PetMotionMessage {
   /** 多段动作当前播到哪一段（起跳 / 空中 / 落地 / 扑前蓄力 …），'' = 不在多段动作里 */
   phase: '' | 'jumpstart' | 'jumpair' | 'jumpland' | 'pouncestart' | 'pounceair' | 'pounceland';
   /** 停下来时随机做的小动作 */
-  fidget: '' | 'sit' | 'lick' | 'stretch' | 'sleep';
+  fidget: '' | 'sit' | 'fidget' | 'sleep';
   /** 身体旋转角：0 站在地面/窗口顶上，90/270 贴着侧面，180 倒挂 */
   rot: 0 | 90 | 180 | 270;
   /** 是否朝右（素材默认朝左） */

@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import PixelCat from '../pet/PixelCat';
 import PetBehaviorEditor from '../components/PetBehaviorEditor';
 import {
   ACTIONS,
@@ -201,7 +200,13 @@ const StateCard: React.FC<StateCardProps> = ({
         onClick={() => !busy && inputRef.current?.click()}
       >
         {source.kind === 'builtin' ? (
-          <PixelCat state={source.state} scale={8} />
+          // 画布版小猫已删除：内置状态用内置角色 cat 的 GIF（这个页面在 Task 10 被 FiguresPage 取代）
+          <img
+            src={`./figures/cat/${source.state}.gif`}
+            alt={state.name}
+            draggable={false}
+            style={{ width: '128px', height: '128px', imageRendering: 'pixelated' }}
+          />
         ) : (
           <img
             key={source.url}

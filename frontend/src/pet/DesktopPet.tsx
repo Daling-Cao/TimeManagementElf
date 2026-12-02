@@ -1,30 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import PetView from './PetView';
+import slotsData from '../../electron/figure-slots.json';
 import {
-  DEFAULT_THEME_ID,
-  allThemes,
-  behaviorOf,
-  getTheme,
-  hasState,
-  idleStateAt,
+  actionMotion,
+  actionSize,
   actionSource,
-  loadPetScale,
-  loadThemeId,
-  savePetScale,
-  maxThemeSize,
-  saveThemeId,
-  stateMotion,
-  stateSize,
-} from './theme';
-import type { PetTheme } from './theme';
-import type { Inventory } from './figure';
-import type {
-  CustomPetTheme,
-  FoodKind,
-  PetBehavior,
-  PetMotionMessage,
-  PetStateId,
-} from './petAPI';
+  ambientAction,
+  awakeFallback,
+  hasActionFile,
+  maxFigureSize,
+  pickAction,
+  resolveSlot,
+} from './figure';
+import type { Figure, FigureBehavior, FigureFood, FigureInfo, Inventory, SlotRegistry } from './figure';
+import { loadPetScale, savePetScale } from './scale';
+import type { PetMotionMessage } from './petAPI';
 
 // 旧的主题选择，在任何 effect 写 localStorage 之前（模块加载时）读一次，原样上报给主进程
 // 用来迁移旧库存 / 选中角色。
@@ -36,20 +26,57 @@ const LEGACY_THEME_AT_LOAD: string = (() => {
   }
 })();
 
+/** 情境列表（主进程和页面共用）。 */
+const REGISTRY = slotsData as SlotRegistry;
+
+/** 主进程发来当前角色之前先显示内置 cat 的闲置动作。 */
+const BOOT_INFO: FigureInfo = {
+  id: 'cat',
+  name: '',
+  version: '',
+  builtin: true,
+  baseUrl: './figures/cat/',
+  figure: {
+    schemaVersion: 1,
+    id: 'cat',
+    name: '',
+    version: '',
+    author: '',
+    description: '',
+    pixelated: true,
+    size: 190,
+    texts: { noun: '小猫', feedMenu: '', teaseMenu: '' },
+    actions: { idle: { name: '闲置', files: { l: 'idle.gif' }, motion: 'breathe' } },
+    slots: {},
+    behavior: {
+      idle: ['idle'],
+      focus: [],
+      paused: [],
+      break: [],
+      celebrate: { actions: [], seconds: 6 },
+      random: [],
+      schedule: [],
+    },
+    foods: [],
+  },
+};
+
 const DRAG_THRESHOLD = 4; // px of movement before it counts as a drag
 
 // "fast" mode (add ?fast to the pet URL) shortens the random cooldowns so the
 // behaviour can be demoed without waiting half an hour.
 const FAST = new URLSearchParams(window.location.search).has('fast');
 const PREVIEW_SECONDS = 6;
-// 动作库里属于多段动作某一段的动作（预览时直接当作那一段）
-const PHASE_ACTIONS = ['jumpstart', 'jumpair', 'jumpland', 'pouncestart', 'pounceair', 'pounceland'];
-const REST_ACTIONS = ['sit', 'lick', 'stretch', 'sleep'];
+const SATISFIED_SECONDS = 2.5;
+// 多段动作的各段（预览这些情境时直接当作那一段）
+const PHASE_SLOTS = ['jumpstart', 'jumpair', 'jumpland', 'pouncestart', 'pounceair', 'pounceland'];
+const REST_SLOTS = ['sit', 'fidget', 'sleep'];
 
 type TransientKind = 'celebrate' | 'random' | 'preview';
 interface Transient {
   kind: TransientKind;
-  state: PetStateId;
+  /** 动作 id */
+  action: string;
   /** index into behavior.random (for kind 'random') */
   rule?: number;
 }
@@ -61,7 +88,11 @@ interface Activity {
   onBreak: boolean;
 }
 
-const EATING_SECONDS = 5;
+/** 正在吃：哪种食物、播哪个动作（null = 没有吃的动作，用醒着的动作 + 食物图标 + 咀嚼动效）。 */
+interface Eating {
+  food: FigureFood;
+  action: string | null;
+}
 
 /** 贴墙/倒挂时旋转的角度要走最短路径（270° → 0° 不能倒转一大圈）。 */
 function shortestAngle(prev: number, target: number): number {
@@ -113,14 +144,38 @@ function randomDelayMs(minMinutes: number, maxMinutes: number): number {
   return min + Math.random() * (max - min);
 }
 
-/** The state to show when nothing transient is playing. */
-function ambientState(theme: PetTheme, activity: Activity, now: Date): PetStateId {
-  const b = behaviorOf(theme);
-  let state: PetStateId;
-  if (activity.focus) state = activity.paused ? b.paused || b.focus : b.focus;
-  else if (activity.onBreak) state = b.break || idleStateAt(theme, now);
-  else state = idleStateAt(theme, now);
-  return hasState(theme, state) ? state : 'idle';
+/** 食物图标：内置猫的猫条 / 猫粮用矢量图，其他用角色包里的图标，再不行用 emoji。 */
+function FoodArt({ food, baseUrl, size }: { food: FigureFood; baseUrl: string; size: number }) {
+  if (food.builtinArt === 'treat') return <TreatArt />;
+  if (food.builtinArt === 'kibble') return <KibbleArt />;
+  if (food.icon) {
+    return (
+      <img
+        className="pet-food-icon"
+        src={baseUrl + encodeURIComponent(food.icon)}
+        alt={food.name}
+        draggable={false}
+      />
+    );
+  }
+  return (
+    <span className="pet-food-emoji" style={{ fontSize: Math.round(size * 0.22) }}>
+      {food.emoji}
+    </span>
+  );
+}
+
+/** 奖励提示：「获得 1 根猫条 🐟」。 */
+function rewardText(fig: Figure, granted: { foodId: string; units: number }[]): string {
+  return granted
+    .map((g) => {
+      const f = fig.foods.find((x) => x.id === g.foodId);
+      if (!f) return '';
+      const servings = g.units * f.servingsPerUnit;
+      return `获得 ${g.units} ${f.unit}${f.name} ${f.emoji}` + (f.servingsPerUnit > 1 ? ` 够吃 ${servings} 次` : '');
+    })
+    .filter(Boolean)
+    .join('，');
 }
 
 const DesktopPet = () => {
@@ -133,8 +188,8 @@ const DesktopPet = () => {
     onBreak: false,
   });
   const [transient, setTransient] = useState<Transient | null>(null);
-  // 「预览动作」菜单里选的动作库动作（走路 / 跳跃 / 舔毛 / 吃猫条 …）
-  const [previewAction, setPreviewAction] = useState<string | null>(null);
+  // 「预览动作」菜单里选的情境（走路 / 跳跃 / 小动作 / 吃完满足 …）：假装正处在这个情境里
+  const [previewSlot, setPreviewSlot] = useState<string | null>(null);
   const previewTimer = useRef<number | undefined>(undefined);
   const [now, setNow] = useState(() => new Date());
   // 自由活动引擎（主进程）发来的动作
@@ -142,51 +197,47 @@ const DesktopPet = () => {
   const angle = useRef(0);
   const [toast, setToast] = useState('');
   const toastTimer = useRef<number | undefined>(undefined);
-  const [eating, setEating] = useState<FoodKind | null>(null);
+  const [eating, setEating] = useState<Eating | null>(null);
   const eatingTimer = useRef<number | undefined>(undefined);
   const [heartsKey, setHeartsKey] = useState(0);
-  // 吃完后的满足动作（舔嘴、冒爱心）持续一小会儿
-  const [satisfied, setSatisfied] = useState(false);
+  // 吃完后的满足动作（舔嘴、冒爱心）持续一小会儿；action = food.done 里挑的动作
+  const [satisfied, setSatisfied] = useState<{ action: string | null } | null>(null);
+  const satisfiedTimer = useRef<number | undefined>(undefined);
   const [food, setFood] = useState<Inventory | null>(null);
-  const [themeId, setThemeId] = useState<string>(() => loadThemeId());
-  // 用户上传的主题由主进程保存；null = 还没读到（先别把保存的选择当成无效）。
-  const [customThemes, setCustomThemes] = useState<CustomPetTheme[] | null>(
-    window.petThemesAPI ? null : [],
-  );
+  // 当前角色（主进程发来）；null = 还没收到，先显示内置 cat
+  const [figureInfo, setFigureInfo] = useState<FigureInfo | null>(null);
   const [brokenUrls, setBrokenUrls] = useState<ReadonlySet<string>>(() => new Set());
-  const themes = useMemo(() => allThemes(customThemes ?? []), [customThemes]);
-  const theme = getTheme(themeId, themes);
-  const behavior = behaviorOf(theme);
+  const info = figureInfo ?? BOOT_INFO;
+  const fig = info.figure;
+  const behavior = fig.behavior;
   const [scale, setScale] = useState<number>(() => loadPetScale());
 
   const teasing = motion?.mode === 'tease';
   const rot = motion?.rot ?? 0;
-  let petState = transient?.state ?? ambientState(theme, activity, now);
-  // 逗猫时站着不动就蹦蹦跳跳地盯着玩具
-  if (!transient && teasing && !motion?.walking && hasState(theme, 'play')) petState = 'play';
 
-  // ---- custom theme list ---------------------------------------------------
-  const reloadCustomThemes = useCallback(() => {
-    window.petThemesAPI
-      ?.list()
-      .then((list) => {
-        setCustomThemes(list);
-        setBrokenUrls(new Set());
+  // 当前角色：主进程在页面加载完时发 {type:'figure'}；万一那时还没订阅上，就主动问一次。
+  useEffect(() => {
+    const api = window.figuresAPI;
+    if (!api) return;
+    Promise.all([api.getSelected(), api.list()])
+      .then(([id, list]) => {
+        const found = list.find((f) => f.id === id);
+        if (found) setFigureInfo((prev) => prev ?? found);
       })
-      .catch(() => setCustomThemes([]));
+      .catch(() => undefined);
   }, []);
 
-  useEffect(() => {
-    reloadCustomThemes();
-  }, [reloadCustomThemes]);
-
-  // 猫条 / 猫粮库存（悬停气泡里显示）
-  useEffect(() => {
+  // 当前角色的食物库存（悬停气泡里显示）
+  const reloadFood = useCallback(() => {
     window.petAPI
       ?.getFood()
       .then(setFood)
       .catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    reloadFood();
+  }, [reloadFood]);
 
   const showToast = useCallback((text: string, seconds = 3.6) => {
     window.clearTimeout(toastTimer.current);
@@ -194,17 +245,7 @@ const DesktopPet = () => {
     toastTimer.current = window.setTimeout(() => setToast(''), seconds * 1000);
   }, []);
 
-  // 保存的主题被删掉了（或不存在）：回到默认主题。
-  useEffect(() => {
-    if (customThemes === null) return;
-    if (!themes.some((t) => t.id === themeId)) {
-      setThemeId(DEFAULT_THEME_ID);
-      // 没有旧的主题接口时不改写保存的选择：它是迁移用的旧值（见 LEGACY_THEME_AT_LOAD）。
-      if (window.petThemesAPI) saveThemeId(DEFAULT_THEME_ID);
-    }
-  }, [customThemes, themes, themeId]);
-
-  // 主进程迁移旧库存 / 选中角色要用到旧的主题选择：启动时上报一次（Task 8 起由新的宠物页负责）。
+  // 主进程迁移旧库存 / 选中角色要用到旧的主题选择：启动时上报一次。
   useEffect(() => {
     window.petAPI?.reportLegacyTheme(LEGACY_THEME_AT_LOAD);
   }, []);
@@ -214,8 +255,8 @@ const DesktopPet = () => {
     window.petAPI?.reportScale(scale);
   }, [scale]);
 
-  // ---- window size follows the theme's largest animation ------------------
-  const maxSize = Math.round(maxThemeSize(theme) * scale);
+  // ---- window size follows the figure's largest action ---------------------
+  const maxSize = Math.round(maxFigureSize(fig) * scale);
   useEffect(() => {
     window.petAPI?.resize(Math.max(160, maxSize + 50), maxSize + 50);
   }, [maxSize]);
@@ -226,11 +267,11 @@ const DesktopPet = () => {
     return () => window.clearInterval(timer);
   }, []);
 
-  // ---- transient states (celebrate / random / preview) ---------------------
+  // ---- transient actions (celebrate / random / preview) --------------------
   const transientTimer = useRef<number | undefined>(undefined);
   const nextRandomAt = useRef<number[]>([]);
 
-  const scheduleRandom = useCallback((rules: PetBehavior['random'], only?: number) => {
+  const scheduleRandom = useCallback((rules: FigureBehavior['random'], only?: number) => {
     const at = Date.now();
     rules.forEach((rule, i) => {
       if (only === undefined || only === i) {
@@ -244,7 +285,7 @@ const DesktopPet = () => {
     (next: Transient, seconds: number, onEnd?: () => void) => {
       window.clearTimeout(transientTimer.current);
       window.clearTimeout(previewTimer.current);
-      setPreviewAction(null);
+      setPreviewSlot(null);
       setTransient(next);
       transientTimer.current = window.setTimeout(() => {
         setTransient(null);
@@ -259,7 +300,7 @@ const DesktopPet = () => {
     setTransient(null);
   }, []);
 
-  // Re-plan random appearances whenever the theme's random rules change.
+  // Re-plan random appearances whenever the figure's random rules change.
   const randomKey = JSON.stringify(behavior.random);
   useEffect(() => {
     scheduleRandom(behavior.random);
@@ -268,22 +309,25 @@ const DesktopPet = () => {
   }, [randomKey, scheduleRandom]);
 
   // Latest values for the interval / IPC callbacks below.
-  const live = useRef({ theme, behavior, activity, transient });
-  live.current = { theme, behavior, activity, transient };
+  const live = useRef({ fig, activity, transient, now });
+  live.current = { fig, activity, transient, now };
 
   // Randomly do something while idle (never more often than each rule's gap).
   useEffect(() => {
     const tick = window.setInterval(
       () => {
-        const { theme: t, behavior: b, activity: a, transient: tr } = live.current;
+        const { fig: f, activity: a, transient: tr } = live.current;
         if (a.focus || a.onBreak || tr) return;
-        const due = b.random.findIndex(
-          (rule, i) => hasState(t, rule.state) && Date.now() >= (nextRandomAt.current[i] ?? Infinity),
+        const rules = f.behavior.random;
+        const due = rules.findIndex(
+          (rule, i) => pickAction(f, rule.actions) !== null && Date.now() >= (nextRandomAt.current[i] ?? Infinity),
         );
         if (due < 0) return;
-        const rule = b.random[due];
-        playTransient({ kind: 'random', state: rule.state, rule: due }, rule.seconds, () =>
-          scheduleRandom(live.current.behavior.random, due),
+        const rule = rules[due];
+        const action = pickAction(f, rule.actions);
+        if (!action) return;
+        playTransient({ kind: 'random', action, rule: due }, rule.seconds, () =>
+          scheduleRandom(live.current.fig.behavior.random, due),
         );
       },
       FAST ? 1_000 : 20_000,
@@ -293,34 +337,49 @@ const DesktopPet = () => {
 
   // ---- messages from the main process --------------------------------------
   useEffect(() => {
+    /** 庆祝：behavior.celebrate 里挑一个，没有就用当前的闲置动作。 */
+    const celebrate = (seconds: number) => {
+      const { fig: f, activity: a, now: n } = live.current;
+      const action =
+        pickAction(f, f.behavior.celebrate.actions) ??
+        ambientAction(f, { focus: false, paused: false, onBreak: a.onBreak, now: n });
+      playTransient({ kind: 'celebrate', action }, seconds);
+    };
+
     const off = window.petAPI?.onState((data) => {
-      const { theme: t, behavior: b } = live.current;
+      const { fig: f } = live.current;
       if (data.type === 'motion') {
         angle.current = shortestAngle(angle.current, data.rot);
         setMotion(data);
       } else if (data.type === 'toast') {
         showToast(data.text);
+      } else if (data.type === 'figure') {
+        setFigureInfo(data.info);
+        setBrokenUrls(new Set());
+        stopTransient();
+        // 库存是按角色分开的
+        reloadFood();
       } else if (data.type === 'reward') {
         setFood(data.inventory);
-        showToast(
-          data.granted.some((g) => g.foodId === 'treat') ? '获得 1 根猫条 🐟 记录写完啦' : '获得 1 小包猫粮 🥣 够吃 2 次',
-          5,
-        );
-        const state = hasState(t, b.celebrate.state) ? b.celebrate.state : 'celebrate';
-        playTransient({ kind: 'celebrate', state }, 4);
+        const text = rewardText(f, data.granted);
+        if (text) showToast(text, 5);
+        celebrate(4);
       } else if (data.type === 'feed') {
         setFood(data.inventory);
+        const eaten = f.foods.find((x) => x.id === data.foodId);
+        if (!eaten) return;
         window.clearTimeout(eatingTimer.current);
-        const kind: FoodKind = data.foodId === 'treat' ? 'treat' : 'kibble';
-        setEating(kind);
-        showToast(kind === 'treat' ? '吧唧吧唧~ 好吃! 🐟' : '嘎吱嘎吱~ 🥣', EATING_SECONDS);
+        window.clearTimeout(satisfiedTimer.current);
+        setSatisfied(null);
+        setEating({ food: eaten, action: pickAction(f, eaten.eat) });
+        showToast(eaten.toastEat, eaten.eatSeconds);
         eatingTimer.current = window.setTimeout(() => {
           setEating(null);
           setHeartsKey((k) => k + 1);
-          setSatisfied(true);
-          window.setTimeout(() => setSatisfied(false), 2500);
+          setSatisfied({ action: pickAction(live.current.fig, eaten.done) });
+          satisfiedTimer.current = window.setTimeout(() => setSatisfied(null), SATISFIED_SECONDS * 1000);
           showToast('喵~ 好满足 ❤', 2.4);
-        }, EATING_SECONDS * 1000);
+        }, eaten.eatSeconds * 1000);
       } else if (data.type === 'focus') {
         setActivity((prev) => ({
           ...prev,
@@ -332,39 +391,32 @@ const DesktopPet = () => {
         if (data.active && live.current.transient?.kind === 'random') stopTransient();
       } else if (data.type === 'activity') {
         setActivity((prev) => ({ ...prev, paused: data.paused, onBreak: data.onBreak }));
-      } else if (data.type === 'theme') {
-        setThemeId(data.id);
-        saveThemeId(data.id);
-        stopTransient();
       } else if (data.type === 'scale') {
         setScale(data.scale);
         savePetScale(data.scale);
-      } else if (data.type === 'themes-changed') {
-        reloadCustomThemes();
       } else if (data.type === 'celebrate') {
-        const state = hasState(t, b.celebrate.state) ? b.celebrate.state : 'celebrate';
-        playTransient({ kind: 'celebrate', state }, b.celebrate.seconds);
+        celebrate(f.behavior.celebrate.seconds);
       } else if (data.type === 'preview') {
-        playTransient({ kind: 'preview', state: data.id }, PREVIEW_SECONDS);
-      } else if (data.type === 'preview-action') {
-        stopTransient();
-        window.clearTimeout(previewTimer.current);
-        setPreviewAction(data.action);
-        if (data.action === 'eatdone') setHeartsKey((k) => k + 1);
-        previewTimer.current = window.setTimeout(
-          () => setPreviewAction(null),
-          PREVIEW_SECONDS * 1000,
-        );
+        if (data.kind === 'action') {
+          playTransient({ kind: 'preview', action: data.id }, PREVIEW_SECONDS);
+        } else {
+          stopTransient();
+          window.clearTimeout(previewTimer.current);
+          setPreviewSlot(data.id);
+          if (data.id === 'eatdone') setHeartsKey((k) => k + 1);
+          previewTimer.current = window.setTimeout(() => setPreviewSlot(null), PREVIEW_SECONDS * 1000);
+        }
       }
     });
     return () => {
       window.clearTimeout(transientTimer.current);
       window.clearTimeout(toastTimer.current);
       window.clearTimeout(eatingTimer.current);
+      window.clearTimeout(satisfiedTimer.current);
       window.clearTimeout(previewTimer.current);
       off?.();
     };
-  }, [playTransient, stopTransient, reloadCustomThemes, showToast]);
+  }, [playTransient, stopTransient, showToast, reloadFood]);
 
   // ---- drag + click --------------------------------------------------------
   const grab = useRef({
@@ -423,124 +475,147 @@ const DesktopPet = () => {
     window.petAPI?.contextMenu();
   }, []);
 
-  // 动作：主题里为这个动作上传了 GIF（朝左 / 朝右）就直接播放它；多段动作（起跳 → 空中 → 落地）
-  // 是主进程按阶段（motion.phase）依次切换，所以 GIF 会自然连播。没上传的动作回退到默认的摇摆效果。
-  let motionName: string = stateMotion(theme, petState);
-  let customAction = false;
-  let mirrorAction = false;
-  let showFood: FoodKind | null = null;
+  // ---- 这一刻处在什么情境 ------------------------------------------------------
+  // 「预览动作」菜单里的情境按同样的规则显示，相当于假装正处在这个情境里。
+  const pa = transient ? null : previewSlot;
+  const eatNow = pa ? null : eating;
+  const isSatisfied = pa ? pa === 'eatdone' : !!satisfied;
+  const dragged = pa ? pa === 'drag' : motion?.mode === 'drag';
+  const phase = pa ? (PHASE_SLOTS.includes(pa) ? pa : '') : (motion?.phase ?? '');
+  const walking = pa ? pa === 'walk' || pa === 'run' || pa === 'climb' : !!motion?.walking;
+  const running = pa ? pa === 'run' : !!motion?.running;
+  const climbing = pa ? pa === 'climb' : rot !== 0;
+  const watching = pa ? pa === 'teasewatch' : teasing;
+  // 逗猫时的玩法（追 / 准备扑 / 坐着拨弄），由主进程按距离和玩具动没动决定
+  const teaseAct = pa
+    ? pa === 'teasecrouch'
+      ? 'crouch'
+      : pa === 'teasepaw'
+        ? 'paw'
+        : ''
+    : teasing
+      ? (motion?.tease ?? '')
+      : '';
+  const roaming = motion?.mode === 'surface' || motion?.mode === 'jump';
+  // 自由活动时停着不动（鼠标在旁边、刚落地…）也算坐着，不要回到「闲置」的睡觉图
+  const fidget = pa
+    ? REST_SLOTS.includes(pa)
+      ? pa
+      : ''
+    : motion?.fidget ||
+      (roaming && !walking && !phase && !activity.focus && !activity.onBreak ? 'sit' : '');
+
+  // 一个情境里有多个动作可选时随机挑一个，但同一个情境里要一直播同一个（每帧都会重新渲染），
+  // 所以随机数只在情境变化时重新掷一次。
+  const situation = [
+    info.id,
+    transient ? transient.kind + ':' + transient.action : '',
+    activity.focus,
+    activity.paused,
+    activity.onBreak,
+    eatNow ? eatNow.food.id : '',
+    isSatisfied,
+    dragged,
+    phase,
+    walking,
+    running,
+    climbing,
+    watching,
+    teaseAct,
+    fidget,
+  ].join('|');
+  const [roll, setRoll] = useState(() => ({ key: '', seed: Math.random() }));
+  if (roll.key !== situation) setRoll({ key: situation, seed: Math.random() });
+  const rand = () => roll.seed;
+  const slot = (id: string) => resolveSlot(fig, id, REGISTRY, rand);
+  const direct = (id: string) => pickAction(fig, fig.slots[id] ?? [], rand);
+
+  const ambient = ambientAction(
+    fig,
+    { focus: activity.focus, paused: activity.paused, onBreak: activity.onBreak, now },
+    rand,
+  );
+  let actionId = transient?.action ?? ambient;
+  // 逗猫时站着不动就蹦蹦跳跳地盯着玩具
+  if (!transient && teasing && !motion?.walking && hasActionFile(fig, 'play')) actionId = 'play';
+  let motionName: string = actionMotion(fig, actionId);
+  let showFood: FigureFood | null = null;
   let showPaw = false;
   if (!transient) {
-    // 「预览动作」菜单里的动作库动作按同样的规则显示，相当于假装正在做这个动作。
-    const pa = previewAction;
-    const faceRight = pa ? false : !!motion?.flip;
-    const eatKind: FoodKind | null = pa
-      ? pa === 'eattreat'
-        ? 'treat'
-        : pa === 'eatkibble'
-          ? 'kibble'
-          : null
-      : eating;
-    const isSatisfied = pa ? pa === 'eatdone' : satisfied;
-    const dragged = pa ? pa === 'drag' : motion?.mode === 'drag';
-    const phase = pa ? (PHASE_ACTIONS.includes(pa) ? pa : '') : (motion?.phase ?? '');
-    const walking = pa ? pa === 'walk' || pa === 'run' || pa === 'climb' : !!motion?.walking;
-    const running = pa ? pa === 'run' : !!motion?.running;
-    const climbing = pa ? pa === 'climb' : rot !== 0;
-    const watching = pa ? pa === 'teasewatch' : teasing;
-    // 逗猫时的玩法（追 / 准备扑 / 坐着拨弄），由主进程按距离和玩具动没动决定
-    const teaseAct = pa
-      ? pa === 'teasecrouch'
-        ? 'crouch'
-        : pa === 'teasepaw'
-          ? 'paw'
-          : ''
-      : teasing
-        ? (motion?.tease ?? '')
-        : '';
-    // 没上传专门的素材时，用别的动作 + CSS 动效凑出来（扭屁股 / 小爪子拨）
+    // 情境映射了动作就直接播放它；多段动作（起跳 → 空中 → 落地）是主进程按阶段（motion.phase）
+    // 依次切换，所以 GIF 会自然连播。没有映射的情境按 figure-slots.json 的 fallback 往下找，
+    // 都没有就用当前动作 + CSS 动效（摇摆 / 跑 / 跳 / 咀嚼 …）凑出来。
     let teaseMotion = '';
-    const roaming = motion?.mode === 'surface' || motion?.mode === 'jump';
-    // 自由活动时停着不动（鼠标在旁边、刚落地…）也算坐着，不要回到「闲置」的睡觉图
-    const fidget = pa
-      ? REST_ACTIONS.includes(pa)
-        ? pa
-        : ''
-      : motion?.fidget ||
-        (roaming && !walking && !phase && !activity.focus && !activity.onBreak ? 'sit' : '');
-    const pick = (...ids: string[]) => {
-      for (const id of ids) {
-        const found = actionSource(theme, id, faceRight);
-        if (found) return found;
-      }
-      return null;
-    };
-    // 醒着的动作没有素材时：先用其他「醒着」的休息动作，再不行用「调皮」状态（睁着眼），
-    // 别用「闲置」——内置主题和大多数主题的闲置都是睡觉。
-    const awake = () => pick('sit', 'lick', 'stretch', 'teasewatch');
-    const ambientSleeps = petState === 'idle';
-    let found: { state: string; mirrored: boolean } | null = null;
-    let awakeFallback = false;
-    if (eatKind) {
-      found = pick(eatKind === 'treat' ? 'eattreat' : 'eatkibble');
+    // 醒着的情境没有动作时：先用 sit / fidget / teasewatch，再不行用「调皮」（睁着眼），
+    // 别用闲置——内置猫和大多数角色的闲置都是睡觉。
+    const awake = () => awakeFallback(fig, REGISTRY, rand);
+    const ambientSleeps = !activity.focus;
+    let found: string | null = null;
+    let usedAwakeFallback = false;
+    if (eatNow) {
+      found = eatNow.action;
       if (!found) {
         found = awake();
-        awakeFallback = true;
-        showFood = eatKind;
+        usedAwakeFallback = true;
+        showFood = eatNow.food;
       }
     } else if (isSatisfied) {
-      found = pick('eatdone');
+      found = satisfied?.action ?? slot('eatdone');
       if (!found) {
         found = awake();
-        awakeFallback = true;
+        usedAwakeFallback = true;
       }
-    } else if (dragged) found = pick('drag');
-    else if (phase) found = pick(phase);
+    } else if (dragged) found = slot('drag');
+    else if (phase) found = slot(phase);
     else if (walking) {
-      found = pick(...(climbing ? ['climb'] : []), ...(running ? ['run'] : []), 'walk');
+      found = (climbing ? direct('climb') : null) ?? slot(running ? 'run' : 'walk');
     } else if (teaseAct === 'crouch') {
-      found = pick('teasecrouch');
+      found = direct('teasecrouch');
       if (!found) {
-        found = pick('pouncestart', 'teasewatch');
+        found = slot('teasecrouch');
         teaseMotion = 'wiggle';
       }
     } else if (teaseAct === 'paw') {
-      found = pick('teasepaw');
+      found = direct('teasepaw');
       if (!found) {
-        found = pick('teasewatch', 'sit');
+        found = slot('teasepaw');
         teaseMotion = 'paw';
         showPaw = true;
       }
-    } else if (watching) found = pick('teasewatch');
-    else if (fidget === 'sleep') found = pick('sleep');
+    } else if (watching) found = slot('teasewatch');
+    else if (fidget === 'sleep') found = slot('sleep');
     else if (fidget) {
-      found = pick(fidget, 'sit', 'lick', 'stretch');
-      awakeFallback = !found;
+      found = slot(fidget) ?? awake();
+      usedAwakeFallback = !found;
     }
 
     if (found) {
-      petState = found.state;
-      motionName = teaseMotion || (awakeFallback && eatKind ? 'munch' : 'none');
-      customAction = true;
-      mirrorAction = found.mirrored;
+      actionId = found;
+      motionName = teaseMotion || (usedAwakeFallback && eatNow ? 'munch' : actionMotion(fig, found));
     } else {
-      if (awakeFallback && ambientSleeps) petState = 'play';
+      if (usedAwakeFallback && ambientSleeps && hasActionFile(fig, 'play')) {
+        actionId = 'play';
+        motionName = actionMotion(fig, actionId);
+      }
       if (teaseMotion) {
         motionName = teaseMotion;
-      } else if (eatKind) {
-        showFood = eatKind;
+      } else if (eatNow) {
+        showFood = eatNow.food;
         motionName = 'munch';
       } else if (phase === 'jumpair' || phase === 'pounceair') {
         motionName = phase === 'pounceair' ? 'hop' : 'leap';
       } else if (walking) {
         motionName = running ? 'run' : 'waddle';
-      } else if (awakeFallback) {
+      } else if (usedAwakeFallback) {
         motionName = 'breathe';
       }
     }
   }
 
-  const size = Math.round(stateSize(theme, petState) * scale);
+  // 素材按朝向命名：需要的朝向没有文件就用另一侧镜像。预览时统一朝左。
+  const faceRight = transient?.kind === 'preview' || pa ? false : !!motion?.flip;
+  const source = actionSource(info, actionId, faceRight);
+  const size = Math.round(actionSize(fig, actionId) * scale);
 
   // 引擎需要知道猫现在多大，才能把脚底贴在边缘上
   useEffect(() => {
@@ -588,22 +663,17 @@ const DesktopPet = () => {
         {showBubble && <div className="pet-bubble">{bubbleText}</div>}
         {/* 身体整体旋转（贴墙 / 倒挂），翻转决定朝向；气泡和标题始终保持正立 */}
         <div className="pet-body" style={{ transform: 'rotate(' + angle.current + 'deg)' }}>
-          <div className={'pet-flip' + ((customAction ? mirrorAction : transient?.state.startsWith('act-') ? false : motion?.flip) ? ' pet-flip--right' : '')}>
+          <div className={'pet-flip' + (source?.mirrored ? ' pet-flip--right' : '')}>
             <div className="pet-cat-wrap">
               <PetView
-                theme={theme}
-                state={petState}
+                url={source?.url ?? null}
+                pixelated={fig.pixelated}
                 size={size}
+                alt={`${fig.name} - ${actionId}`}
                 brokenUrls={brokenUrls}
                 onImageError={(url) => {
-                  if (theme.kind === 'custom') {
-                    // 上传的某个文件坏了：只有这个状态改用内置小猫。
-                    setBrokenUrls((prev) => new Set(prev).add(url));
-                    return;
-                  }
-                  // A broken/missing theme asset falls back to the built-in cat.
-                  setThemeId(DEFAULT_THEME_ID);
-                  if (window.petThemesAPI) saveThemeId(DEFAULT_THEME_ID);
+                  // 某个文件坏了：这个动作改用内置小猫的闲置 GIF。
+                  setBrokenUrls((prev) => new Set(prev).add(url));
                 }}
               />
             </div>
@@ -622,8 +692,8 @@ const DesktopPet = () => {
             )}
             {showFood && (
               <div
-                key={showFood}
-                className={'pet-food pet-food--' + showFood}
+                key={showFood.id}
+                className={'pet-food pet-food--' + (showFood.builtinArt ?? 'custom')}
                 style={{
                   width: Math.round(size * 0.46),
                   height: Math.round(size * 0.29),
@@ -631,7 +701,7 @@ const DesktopPet = () => {
                   top: 'calc(50% + ' + Math.round(size * 0.14) + 'px)',
                 }}
               >
-                {showFood === 'treat' ? <TreatArt /> : <KibbleArt />}
+                <FoodArt food={showFood} baseUrl={info.baseUrl} size={size} />
               </div>
             )}
             <div

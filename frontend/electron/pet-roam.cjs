@@ -243,14 +243,13 @@ function relocate(uprightOnly, withCrouch) {
   E.rot = 0;
 }
 
-/** 开始一段停顿，并决定停下来时做什么小动作（坐 / 舔毛 / 伸懒腰 / 睡）。 */
+/** 开始一段停顿，并决定停下来时做什么（情境 sit / fidget / sleep，见 figure-slots.json）。 */
 function pickFidget(ms) {
-  // 醒着为主：大多坐着发呆 / 舔毛，偶尔伸懒腰，只有长时间休息时才偶尔睡一下。
+  // 醒着为主：大多坐着发呆，常做小动作（舔毛 / 伸懒腰 …），只有长时间休息时才偶尔睡一下。
   if (ms < 1800) return 'sit';
   const r = Math.random();
   if (r < 0.5) return 'sit';
-  if (r < 0.78) return 'lick';
-  if (r < 0.92 || ms < 20000) return 'stretch';
+  if (r < 0.92 || ms < 20000) return 'fidget';
   return 'sleep';
 }
 

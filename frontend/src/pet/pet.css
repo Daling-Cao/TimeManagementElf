@@ -420,3 +420,20 @@ body,
     transform: translateX(-50%) translateY(0);
   }
 }
+
+/* 角色包自己的食物图标（没有图标时用 emoji） */
+.pet-food-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  -webkit-user-drag: none;
+}
+.pet-food-emoji {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  line-height: 1;
+}
