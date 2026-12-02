@@ -136,16 +136,18 @@ const ActionCard: React.FC<EditorProps & { actionId: string }> = (props) => {
         <input
           type="checkbox"
           checked={action.size !== undefined}
-          onChange={(e) =>
+          onChange={(e) => {
+            // 先同步读出新值：edit 的回调排队后才执行，那时受控输入已被 React 复原
+            const checked = e.target.checked;
             edit((f) => {
               const cur = f.actions[actionId];
               if (!cur) return {};
               const next: FigureAction = { ...cur };
-              if (e.target.checked) next.size = f.size;
+              if (checked) next.size = f.size;
               else delete next.size;
               return { actions: { ...f.actions, [actionId]: next } };
-            })
-          }
+            });
+          }}
         />
         单独大小
         {action.size !== undefined ? (

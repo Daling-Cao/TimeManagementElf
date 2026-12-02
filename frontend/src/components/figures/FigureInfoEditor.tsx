@@ -48,7 +48,15 @@ const FigureInfoEditor: React.FC<EditorProps> = ({ info, edit }) => {
       <SizeSlider value={fig.size ?? DEFAULT_FIGURE_SIZE} onCommit={(size) => edit(() => ({ size }))} />
       <span style={label}>像素风</span>
       <label style={{ ...label, gap: '6px' }}>
-        <input type="checkbox" checked={fig.pixelated} onChange={(e) => edit(() => ({ pixelated: e.target.checked }))} />
+        <input
+          type="checkbox"
+          checked={fig.pixelated}
+          onChange={(e) => {
+            // 先同步读出新值：edit 的回调排队后才执行，那时受控输入已被 React 复原
+            const pixelated = e.target.checked;
+            edit(() => ({ pixelated }));
+          }}
+        />
         放大时保持像素清晰（适合像素画）
       </label>
     </div>

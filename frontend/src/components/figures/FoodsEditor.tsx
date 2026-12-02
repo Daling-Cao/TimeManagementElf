@@ -123,11 +123,13 @@ const FoodCard: React.FC<EditorProps & { food: FigureFood; inventory: Inventory 
             <span key={i} style={{ ...label, flexWrap: 'wrap' }}>
               <select
                 value={rule.trigger}
-                onChange={(e) =>
+                onChange={(e) => {
+                  // 先同步读出新值：patchFood 的回调排队后才执行，那时受控 select 已被 React 复原
+                  const trigger = e.target.value as RewardTrigger;
                   patchFood((f) => ({
-                    earnedBy: f.earnedBy.map((r, j) => (j === i ? { ...r, trigger: e.target.value as RewardTrigger } : r)),
-                  }))
-                }
+                    earnedBy: f.earnedBy.map((r, j) => (j === i ? { ...r, trigger } : r)),
+                  }));
+                }}
                 style={fieldInput}
               >
                 {TRIGGERS.map((t) => (
