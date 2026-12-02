@@ -1,0 +1,205 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { zip: zipMap } = require('../zip.cjs');
+const figures = require('../figures.cjs');
+
+const GIF = Uint8Array.from([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 0, 1, 0, 0, 0, 0x3b]);
+const strToU8 = (t) => new Uint8Array(Buffer.from(t));
+
+function fig(over = {}) {
+  return {
+    schemaVersion: 1,
+    id: 'demo',
+    name: 'Demo',
+    version: '1.0.0',
+    actions: { walk: { name: 'walk', files: { l: 'walk.gif' } } },
+    ...over,
+  };
+}
+function pkg(figure = fig()) {
+  return zipMap(new Map([['figure.json', strToU8(JSON.stringify(figure))], ['walk.gif', GIF]]));
+}
+function tmp(prefix) {
+  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+}
+function builtinDir() {
+  const dir = tmp('figbuiltin-');
+  fs.mkdirSync(path.join(dir, 'cat'));
+  fs.writeFileSync(path.join(dir, 'cat', 'figure.json'), JSON.stringify(fig({ id: 'cat', name: '像素橘猫' })));
+  fs.writeFileSync(path.join(dir, 'cat', 'walk.gif'), GIF);
+  return dir;
+}
+
+let events = [];
+function setup() {
+  events = [];
+  const root = tmp('figroot-');
+  figures.init({ builtinDir: builtinDir(), root, onChange: (e) => events.push(e), watch: false });
+  return root;
+}
+test.afterEach(() => figures.close());
+
+test('lists builtin first and resolves missing to cat', () => {
+  setup();
+  figures.installZip(pkg(fig({ id: 'aaa', name: 'A' })));
+  const list = figures.list();
+  assert.deepEqual(list.map((f) => f.id), ['cat', 'aaa']);
+  assert.equal(list[0].builtin, true);
+  assert.equal(list[0].baseUrl, './figures/cat/');
+  assert.equal(list[1].builtin, false);
+  assert.equal(list[1].baseUrl, 'elf-figure://figures/aaa/');
+  assert.equal(figures.resolveId('aaa'), 'aaa');
+  assert.equal(figures.resolveId('nope'), 'cat');
+  assert.equal(figures.get('nope'), null);
+});
+
+test('edits are blocked on builtin', () => {
+  setup();
+  const msg = { message: '内置角色是只读的，请先复制一份' };
+  assert.throws(() => figures.update('cat', { name: 'x' }), msg);
+  assert.throws(() => figures.setActionFile('cat', 'walk', 'l', GIF, 'gif'), msg);
+  assert.throws(() => figures.clearActionFile('cat', 'walk', 'l'), msg);
+  assert.throws(() => figures.setFoodIcon('cat', 'x', GIF, 'gif'), msg);
+  assert.throws(() => figures.remove('cat'), msg);
+});
+
+test('importing a builtin id is renamed', () => {
+  setup();
+  const info = figures.installZip(pkg(fig({ id: 'cat' })));
+  assert.equal(info.id, 'cat-2');
+  assert.equal(figures.get('cat').builtin, true);
+});
+
+test('update writes .local-edits; reinstall keeps a -mine copy', () => {
+  const root = setup();
+  figures.installZip(pkg());
+  const info = figures.update('demo', { size: 999 });
+  assert.equal(info.figure.size, 400);
+  assert.ok(fs.existsSync(path.join(root, 'figures', 'demo', '.local-edits')));
+  figures.installZip(pkg(fig({ name: 'Demo', version: '1.1.0' })));
+  const ids = figures.list().map((f) => f.id);
+  assert.ok(ids.includes('demo'));
+  assert.ok(ids.includes('demo-mine'));
+  assert.equal(figures.get('demo').figure.version, '1.1.0');
+  assert.equal(figures.get('demo-mine').name, 'Demo（我的修改）');
+  assert.ok(!fs.existsSync(path.join(root, 'figures', 'demo', '.local-edits')));
+});
+
+test('setActionFile / clearActionFile / setFoodIcon', () => {
+  const root = setup();
+  figures.installZip(pkg(fig({ foods: [{ id: 'fish', name: '鱼' }] })));
+  let info = figures.setActionFile('demo', 'jump', 'r', GIF, 'gif');
+  const file = info.figure.actions.jump.files.r;
+  assert.ok(fs.existsSync(path.join(root, 'figures', 'demo', file)));
+  assert.ok(fs.existsSync(path.join(root, 'figures', 'demo', '.local-edits')));
+  assert.throws(() => figures.setActionFile('demo', 'jump', 'l', strToU8('MZ...'), 'gif'));
+  info = figures.clearActionFile('demo', 'jump', 'r');
+  assert.equal(info.figure.actions.jump.files.r, undefined);
+  assert.ok(!fs.existsSync(path.join(root, 'figures', 'demo', file)));
+  info = figures.setFoodIcon('demo', 'fish', GIF, 'gif');
+  assert.ok(info.figure.foods[0].icon);
+});
+
+test('create copies a figure under a new id', () => {
+  setup();
+  const info = figures.create({ copyFrom: 'cat', name: '我的猫' });
+  assert.match(info.id, /^my-[a-z0-9]+$/);
+  assert.equal(info.name, '我的猫');
+  assert.equal(info.builtin, false);
+  assert.ok(info.figure.actions.walk.files.l);
+  const zip = figures.exportZip(info.id);
+  assert.ok(zip.length > 0);
+});
+
+test('onlyIfNewer skips same version', () => {
+  setup();
+  figures.installZip(pkg());
+  assert.equal(figures.installZip(pkg(), { onlyIfNewer: true }), null);
+  assert.equal(figures.installZip(pkg(fig({ version: '0.9.0' })), { onlyIfNewer: true }), null);
+  assert.equal(figures.installZip(pkg(fig({ version: '1.0.10' })), { onlyIfNewer: true }).figure.version, '1.0.10');
+});
+
+test('processInbox installs zip, deletes it; bad zip renamed .zip.failed', async () => {
+  const root = setup();
+  const inbox = path.join(root, 'figures', 'inbox');
+  fs.writeFileSync(path.join(inbox, 'good.zip'), pkg());
+  fs.writeFileSync(path.join(inbox, 'bad.zip'), strToU8('not a zip'));
+  await figures.processInbox();
+  assert.ok(figures.get('demo'));
+  assert.deepEqual(fs.readdirSync(inbox).sort(), ['bad.zip.failed']);
+  assert.ok(events.some((e) => e.type === 'installed' && e.id === 'demo'));
+  assert.ok(events.some((e) => e.type === 'error'));
+});
+
+test('invalid external figure.json keeps last valid', () => {
+  const root = setup();
+  figures.installZip(pkg());
+  events = [];
+  fs.writeFileSync(path.join(root, 'figures', 'demo', 'figure.json'), '{');
+  figures.reload('demo');
+  assert.equal(figures.get('demo').figure.name, 'Demo');
+  assert.ok(events.some((e) => e.type === 'error' && e.id === 'demo'));
+});
+
+test('valid external figure.json edit is reloaded', () => {
+  const root = setup();
+  figures.installZip(pkg());
+  events = [];
+  fs.writeFileSync(path.join(root, 'figures', 'demo', 'figure.json'), JSON.stringify(fig({ name: 'Neu' })));
+  figures.reload('demo');
+  assert.equal(figures.get('demo').figure.name, 'Neu');
+  assert.ok(events.some((e) => e.type === 'changed' && e.id === 'demo'));
+});
+
+test('setRoot switches figures and inbox', async () => {
+  setup();
+  figures.installZip(pkg());
+  const root2 = tmp('figroot2-');
+  figures.setRoot(root2);
+  assert.equal(figures.get('demo'), null);
+  assert.equal(figures.folder(), path.join(root2, 'figures'));
+  fs.writeFileSync(path.join(root2, 'figures', 'inbox', 'x.zip'), pkg(fig({ id: 'other' })));
+  await figures.processInbox();
+  assert.ok(figures.get('other'));
+  assert.ok(fs.existsSync(path.join(root2, 'figures', 'other', 'figure.json')));
+});
+
+test('remove active falls back', () => {
+  setup();
+  figures.installZip(pkg());
+  assert.equal(figures.resolveId('demo'), 'demo');
+  figures.remove('demo');
+  assert.equal(figures.resolveId('demo'), 'cat');
+});
+
+test('watcher picks up a zip dropped into the inbox', async () => {
+  const root = tmp('figroot-');
+  figures.init({ builtinDir: builtinDir(), root });
+  fs.writeFileSync(path.join(root, 'figures', 'inbox', 'w.zip'), pkg(fig({ id: 'watched' })));
+  for (let i = 0; i < 50 && !figures.get('watched'); i++) await new Promise((r) => setTimeout(r, 100));
+  assert.ok(figures.get('watched'));
+  // 监听中也能整体替换角色目录（Windows 上被监听的目录无法改名）
+  assert.equal(figures.installZip(pkg(fig({ id: 'watched', version: '2.0.0' }))).version, '2.0.0');
+  // 外部修改 figure.json 会被自动重新加载
+  fs.writeFileSync(path.join(root, 'figures', 'watched', 'figure.json'), JSON.stringify(fig({ id: 'watched', name: 'Auto' })));
+  for (let i = 0; i < 50 && figures.get('watched').name !== 'Auto'; i++) await new Promise((r) => setTimeout(r, 100));
+  assert.equal(figures.get('watched').name, 'Auto');
+});
+
+test('protocol serves only valid user figure files', async () => {
+  const root = tmp('figroot-');
+  let handler = null;
+  const protocol = { handle: (scheme, fn) => { assert.equal(scheme, 'elf-figure'); handler = fn; } };
+  const net = { fetch: async (url) => ({ status: 200, url }) };
+  figures.init({ builtinDir: builtinDir(), root, protocol, net, watch: false });
+  figures.installZip(pkg());
+  const ok = await handler({ url: 'elf-figure://figures/demo/walk.gif' });
+  assert.equal(ok.status, 200);
+  for (const url of ['elf-figure://figures/demo/figure.json', 'elf-figure://figures/demo/..%2F..%2Fx.gif', 'elf-figure://other/demo/walk.gif', 'elf-figure://figures/demo/nope.gif']) {
+    assert.equal((await handler({ url })).status, 404, url);
+  }
+});

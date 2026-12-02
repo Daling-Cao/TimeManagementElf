@@ -90,17 +90,23 @@ function removeDir(dir) {
   fs.rmSync(dir, { recursive: true, force: true });
 }
 
+/** 安装时实际使用的 id：被占用（内置 / inbox）就依次改成 <id>-2、<id>-3… */
+function targetId(baseId, reservedIds = []) {
+  const reserved = new Set([...reservedIds, ...INTERNAL_IDS]);
+  let id = baseId;
+  for (let n = 2; reserved.has(id); n++) {
+    const suffix = `-${n}`;
+    id = `${baseId.slice(0, 40 - suffix.length)}${suffix}`;
+  }
+  return id;
+}
+
 /**
  * 把读取好的角色包写到 <root>/<id>/。先写临时目录，成功后再换入；旧版本移到 <root>/.backup/<id>/。
  * @returns {{ id: string, dir: string }}
  */
 function writeFigureDir(root, pkg, opts = {}) {
-  const reserved = new Set([...(opts.reservedIds || []), ...INTERNAL_IDS]);
-  let id = pkg.figure.id;
-  for (let n = 2; reserved.has(id); n++) {
-    const suffix = `-${n}`;
-    id = `${pkg.figure.id.slice(0, 40 - suffix.length)}${suffix}`;
-  }
+  const id = targetId(pkg.figure.id, opts.reservedIds);
   const figure = { ...pkg.figure, id };
 
   fs.mkdirSync(root, { recursive: true });
@@ -145,4 +151,4 @@ function exportFigure(dir) {
   return zip(entries);
 }
 
-module.exports = { readPackage, writeFigureDir, exportFigure, isImage };
+module.exports = { readPackage, writeFigureDir, exportFigure, isImage, targetId, MAX_FILE_BYTES };
