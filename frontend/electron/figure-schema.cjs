@@ -20,7 +20,8 @@ const MAX_REFS = 20;
 
 const FIGURE_ID_RE = /^[a-z0-9-]{3,40}$/;
 const ACTION_ID_RE = /^[A-Za-z0-9_-]{1,32}$/;
-const FILE_RE = /^[A-Za-z0-9._ -]{1,100}\.(json|gif|png|webp|jpg)$/i;
+const FILE_RE = /^[A-Za-z0-9._ -]{1,100}\.(gif|png|webp|jpg)$/i;
+const RESERVED_IDS = new Set(['__proto__', 'constructor', 'prototype']);
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function clampNumber(value, min, max, fallback) {
@@ -49,7 +50,7 @@ function cleanActions(input, files) {
   if (!isObj(input)) return out;
   for (const id of Object.keys(input).slice(0, MAX_ACTIONS)) {
     const a = input[id];
-    if (!ACTION_ID_RE.test(id) || !isObj(a)) continue;
+    if (!ACTION_ID_RE.test(id) || RESERVED_IDS.has(id) || !isObj(a)) continue;
     const fileSrc = isObj(a.files) ? a.files : {};
     const cleaned = { name: cleanText(a.name, id), files: {}, motion: MOTIONS.includes(a.motion) ? a.motion : 'none' };
     for (const side of ['l', 'r']) {
@@ -121,7 +122,7 @@ function cleanFoods(input, actions, files) {
   const out = [];
   const seen = new Set();
   for (const f of (Array.isArray(input) ? input : []).slice(0, MAX_FOODS)) {
-    if (!isObj(f) || typeof f.id !== 'string' || !ACTION_ID_RE.test(f.id) || seen.has(f.id)) continue;
+    if (!isObj(f) || typeof f.id !== 'string' || !ACTION_ID_RE.test(f.id) || RESERVED_IDS.has(f.id) || seen.has(f.id)) continue;
     seen.add(f.id);
     const name = cleanText(f.name, f.id, 20);
     const food = {

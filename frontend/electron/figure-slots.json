@@ -16,7 +16,7 @@
     { "id": "jumpair", "group": "jump", "name": "空中", "hint": "腾空飞跃，播放整个滞空时间", "fallback": [], "awake": true },
     { "id": "jumpland", "group": "jump", "name": "落地", "hint": "落地缓冲，约 0.3 秒。走着走着忽然跳起来、跳到别的窗口、拖拽后落下都会用这三段", "fallback": [], "awake": true },
 
-    { "id": "sit", "group": "rest", "name": "坐下发呆", "hint": "停下来休息时最常做的动作（没填就用舔毛 / 伸懒腰，都没有就用「调皮」状态）", "fallback": [], "awake": true },
+    { "id": "sit", "group": "rest", "name": "坐下发呆", "hint": "停下来休息时最常做的动作（没填就用「调皮」状态）", "fallback": [], "awake": true },
     { "id": "fidget", "group": "rest", "name": "小动作（舔毛 / 伸懒腰）", "hint": "随机停下时偶尔做，可以放多个动作随机挑（没填就用坐下发呆）", "fallback": ["sit"], "awake": true },
     { "id": "sleep", "group": "rest", "name": "趴着睡觉", "hint": "长时间休息时偶尔睡一会儿（没填就用「闲置」）", "fallback": [], "awake": false },
 

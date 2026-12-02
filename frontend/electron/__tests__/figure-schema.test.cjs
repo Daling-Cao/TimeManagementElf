@@ -53,3 +53,27 @@ test('drops unknown trigger and slot', () => {
   assert.equal('fly' in f.slots, false);
   assert.deepEqual(f.slots.walk, ['a']);
 });
+
+test('rejects prototype-polluting ids', () => {
+  const raw = JSON.parse(
+    '{"schemaVersion":1,"id":"my-figure","actions":{"__proto__":{"name":"x"},"constructor":{"name":"y"},"prototype":{"name":"z"},"ok":{"name":"ok"}},' +
+      '"foods":[{"id":"__proto__","name":"p"},{"id":"constructor","name":"c"},{"id":"pizza","name":"p"}]}',
+  );
+  const proto = Object.getPrototypeOf({});
+  const f = cleanFigure(raw);
+  assert.deepEqual(Object.keys(f.actions), ['ok']);
+  assert.equal(Object.getPrototypeOf(f.actions), proto);
+  assert.equal(Object.hasOwn(f.actions, '__proto__'), false);
+  assert.deepEqual(f.foods.map((x) => x.id), ['pizza']);
+});
+
+test('only image files are accepted for action files and food icon', () => {
+  const f = cleanFigure(
+    base({
+      actions: { a: { files: { l: 'figure.json', r: 'ok.png' } } },
+      foods: [food({ icon: 'figure.json' })],
+    }),
+  );
+  assert.deepEqual(f.actions.a.files, { r: 'ok.png' });
+  assert.equal('icon' in f.foods[0], false);
+});
