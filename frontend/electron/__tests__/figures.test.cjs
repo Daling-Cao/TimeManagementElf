@@ -229,3 +229,34 @@ test('protocol serves only valid user figure files', async () => {
     assert.equal((await handler({ url })).status, 404, url);
   }
 });
+
+test('file names with spaces / upper-case extensions install and are served', async () => {
+  const root = tmp('figroot-');
+  let handler = null;
+  const protocol = { handle: (_scheme, fn) => { handler = fn; } };
+  const net = { fetch: async (url) => ({ status: 200, url }) };
+  figures.init({ builtinDir: builtinDir(), root, protocol, net, watch: false });
+  const figure = fig({
+    id: 'spaced',
+    actions: { idle: { name: 'idle', files: { l: 'idle cat.gif' } }, walk: { name: 'walk', files: { l: 'Walk.GIF' } } },
+  });
+  const buf = zipMap(new Map([['figure.json', strToU8(JSON.stringify(figure))], ['idle cat.gif', GIF], ['Walk.GIF', GIF]]));
+  const info = figures.installZip(buf);
+  assert.equal(info.figure.actions.idle.files.l, 'idle cat.gif');
+  assert.equal(info.figure.actions.walk.files.l, 'Walk.GIF');
+  for (const name of ['idle cat.gif', 'Walk.GIF']) {
+    const res = await handler({ url: info.baseUrl + encodeURIComponent(name) });
+    assert.equal(res.status, 200, name);
+    assert.ok(decodeURIComponent(res.url).endsWith(`/spaced/${name}`), res.url);
+  }
+});
+
+test('one shared file-name rule for packages, store and protocol', () => {
+  const schema = require('../figure-schema.cjs');
+  const re = schema.IMAGE_FILE_RE;
+  assert.ok(re instanceof RegExp);
+  for (const ok of ['a.gif', 'idle cat.gif', 'Walk.GIF', 'x_y-z.1.webp', `${'a'.repeat(100)}.png`]) assert.ok(schema.isImageFileName(ok), ok);
+  for (const bad of ['a.exe', '../a.gif', 'a/b.gif', '.gif', 'figure.json', `${'a'.repeat(101)}.png`, 'a..b.gif']) {
+    assert.ok(!schema.isImageFileName(bad), bad);
+  }
+});

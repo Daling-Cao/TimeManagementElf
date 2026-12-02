@@ -13,16 +13,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const log = require('./logger.cjs');
-const { SCHEMA_VERSION, cleanFigure, cleanText } = require('./figure-schema.cjs');
+const { SCHEMA_VERSION, IMAGE_EXTS, cleanFigure, cleanText, isImageFileName } = require('./figure-schema.cjs');
 const { readPackage, writeFigureDir, exportFigure, isImage, targetId, MAX_FILE_BYTES } = require('./figure-package.cjs');
 
 const SCHEME = 'elf-figure';
 const FALLBACK_ID = 'cat';
 const FIGURE_ID_RE = /^[a-z0-9-]{3,40}$/;
 const ACTION_ID_RE = /^[A-Za-z0-9_-]{1,32}$/;
-const SERVE_FILE_RE = /^[A-Za-z0-9_.-]{1,80}\.(gif|png|webp|jpg)$/;
-const IMAGE_FILE_RE = /^[A-Za-z0-9._ -]{1,100}\.(gif|png|webp|jpg)$/i;
-const IMAGE_EXTS = ['gif', 'png', 'webp', 'jpg'];
 const LOCAL_EDITS = '.local-edits';
 const MINE_SUFFIX = '（我的修改）';
 const READ_ONLY_MSG = '内置角色是只读的，请先复制一份';
@@ -61,9 +58,15 @@ function registerScheme(protocol) {
 function handleRequest(request, net) {
   try {
     const url = new URL(request.url);
-    const parts = decodeURIComponent(url.pathname).replace(/^\/+/, '').split('/');
+    // 页面用 encodeURIComponent 拼文件名（可能有空格），这里按段解码
+    let parts;
+    try {
+      parts = url.pathname.replace(/^\/+/, '').split('/').map(decodeURIComponent);
+    } catch {
+      return new Response('Not found', { status: 404 });
+    }
     const [id, file] = parts;
-    if (url.hostname !== 'figures' || parts.length !== 2 || !users.has(id) || !SERVE_FILE_RE.test(file || '')) {
+    if (url.hostname !== 'figures' || parts.length !== 2 || !users.has(id) || !isImageFileName(file)) {
       return new Response('Not found', { status: 404 });
     }
     const filePath = path.join(figuresDir, id, file);
@@ -106,7 +109,7 @@ function setRoot(root) {
 
 // ---------- 读取 ----------
 function presentImages(dir) {
-  return new Set(fs.readdirSync(dir).filter((n) => IMAGE_FILE_RE.test(n)));
+  return new Set(fs.readdirSync(dir).filter(isImageFileName));
 }
 
 /** 读取并清洗 <dir>/figure.json；figure.id 以目录名为准。出错时抛出。 */

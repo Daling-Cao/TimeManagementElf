@@ -20,7 +20,13 @@ const MAX_REFS = 20;
 
 const FIGURE_ID_RE = /^[a-z0-9-]{3,40}$/;
 const ACTION_ID_RE = /^[A-Za-z0-9_-]{1,32}$/;
-const FILE_RE = /^[A-Za-z0-9._ -]{1,100}\.(gif|png|webp|jpg)$/i;
+// 角色包里图片文件名的唯一规则：读包、仓库、elf-figure:// 协议都用它（扩展名不区分大小写，可以有空格）。
+const IMAGE_EXTS = ['gif', 'png', 'webp', 'jpg'];
+const IMAGE_FILE_RE = /^[A-Za-z0-9._ -]{1,100}\.(gif|png|webp|jpg)$/i;
+// 角色包的大小 / 数量限制
+const MAX_FILE_BYTES = 20 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 150 * 1024 * 1024;
+const MAX_FILES = 300;
 const RESERVED_IDS = new Set(['__proto__', 'constructor', 'prototype']);
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -39,8 +45,12 @@ function isObj(v) {
   return !!v && typeof v === 'object' && !Array.isArray(v);
 }
 
+function isImageFileName(name) {
+  return typeof name === 'string' && IMAGE_FILE_RE.test(name) && !name.includes('..');
+}
+
 function cleanFileName(name, files) {
-  if (typeof name !== 'string' || !FILE_RE.test(name) || name.includes('..')) return '';
+  if (!isImageFileName(name)) return '';
   if (files && !files.has(name)) return '';
   return name;
 }
@@ -188,4 +198,19 @@ function cleanFigure(raw, opts = {}) {
   };
 }
 
-module.exports = { SCHEMA_VERSION, TRIGGERS, MOTIONS, SLOT_IDS, cleanFigure, clampNumber, cleanText, TIME_RE };
+module.exports = {
+  SCHEMA_VERSION,
+  TRIGGERS,
+  MOTIONS,
+  SLOT_IDS,
+  IMAGE_EXTS,
+  IMAGE_FILE_RE,
+  MAX_FILE_BYTES,
+  MAX_TOTAL_BYTES,
+  MAX_FILES,
+  isImageFileName,
+  cleanFigure,
+  clampNumber,
+  cleanText,
+  TIME_RE,
+};

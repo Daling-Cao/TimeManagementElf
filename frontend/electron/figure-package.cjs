@@ -6,13 +6,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { unzip, zip } = require('./zip.cjs');
-const { cleanFigure } = require('./figure-schema.cjs');
-
-const MAX_FILE_BYTES = 20 * 1024 * 1024;
-const MAX_TOTAL_BYTES = 150 * 1024 * 1024;
-const MAX_FILES = 300;
-const IMAGE_EXTS = ['gif', 'png', 'webp', 'jpg'];
-const ENTRY_RE = /^[A-Za-z0-9._ -]{1,100}\.(json|gif|png|webp|jpg)$/i;
+const {
+  cleanFigure,
+  isImageFileName,
+  IMAGE_EXTS,
+  MAX_FILE_BYTES,
+  MAX_TOTAL_BYTES,
+  MAX_FILES,
+} = require('./figure-schema.cjs');
 // figures/ 下已被占用的目录名（收件箱）
 const INTERNAL_IDS = ['inbox'];
 
@@ -47,9 +48,7 @@ function checkEntryName(name) {
   if (name.includes('/') || name.includes('\\') || name.includes('..') || name.includes(':') || name.includes('\0')) {
     throw new Error(`角色包含不允许的路径：${name}`);
   }
-  if (!ENTRY_RE.test(name)) throw new Error(`角色包含不允许的文件：${name}`);
-  const ext = extOf(name);
-  if (ext === 'json' && name !== 'figure.json') throw new Error(`角色包含不允许的文件：${name}`);
+  if (name !== 'figure.json' && !isImageFileName(name)) throw new Error(`角色包含不允许的文件：${name}`);
 }
 
 /** @param {Uint8Array} zip @returns {{ figure: object, files: Map<string, Uint8Array> }} */
@@ -141,7 +140,7 @@ function writeFigureDir(root, pkg, opts = {}) {
 /** 把 <dir>/figure.json 和它引用的文件打成 zip（不含 .local-edits 等其它内容） */
 function exportFigure(dir) {
   const parsed = JSON.parse(fs.readFileSync(path.join(dir, 'figure.json'), 'utf8'));
-  const present = new Set(fs.readdirSync(dir).filter((n) => ENTRY_RE.test(n) && n !== 'figure.json'));
+  const present = new Set(fs.readdirSync(dir).filter(isImageFileName));
   const figure = cleanFigure(parsed, { files: present });
   const entries = new Map([['figure.json', new Uint8Array(Buffer.from(JSON.stringify(figure, null, 2)))]]);
   const used = new Set();
@@ -151,4 +150,4 @@ function exportFigure(dir) {
   return zip(entries);
 }
 
-module.exports = { readPackage, writeFigureDir, exportFigure, isImage, targetId, MAX_FILE_BYTES };
+module.exports = { readPackage, writeFigureDir, exportFigure, isImage, targetId, MAX_FILE_BYTES, MAX_TOTAL_BYTES, MAX_FILES };
