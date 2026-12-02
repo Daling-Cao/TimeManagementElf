@@ -20,7 +20,7 @@ const ai = require('./ai.cjs');
 const figures = require('./figures.cjs');
 const figureFood = require('./figure-food.cjs');
 const { migrateThemes, legacyThemeToFigureId } = require('./figure-migrate.cjs');
-const { TRIGGERS } = require('./figure-schema.cjs');
+const { TRIGGERS, MAX_ZIP_BYTES } = require('./figure-schema.cjs');
 const FIGURE_SLOTS = require('./figure-slots.json');
 const roam = require('./pet-roam.cjs');
 const toy = require('./tease-toy.cjs');
@@ -641,7 +641,6 @@ function dialogOwner(event) {
   return mainWindow && mainWindow.isVisible() ? mainWindow : petWindow;
 }
 
-const MAX_ZIP_BYTES = 200 * 1024 * 1024;
 
 async function importFigureZip(owner) {
   const result = await dialog.showOpenDialog(owner, {

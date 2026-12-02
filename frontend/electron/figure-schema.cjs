@@ -27,6 +27,8 @@ const IMAGE_FILE_RE = /^[A-Za-z0-9._ -]{1,100}\.(gif|png|webp|jpg)$/i;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 150 * 1024 * 1024;
 const MAX_FILES = 300;
+// 整个 zip 文件（手动导入 / 收件文件夹）读入内存前的上限
+const MAX_ZIP_BYTES = 200 * 1024 * 1024;
 const RESERVED_IDS = new Set(['__proto__', 'constructor', 'prototype']);
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -208,6 +210,7 @@ module.exports = {
   MAX_FILE_BYTES,
   MAX_TOTAL_BYTES,
   MAX_FILES,
+  MAX_ZIP_BYTES,
   isImageFileName,
   cleanFigure,
   clampNumber,

@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const log = require('./logger.cjs');
-const { SCHEMA_VERSION, IMAGE_EXTS, cleanFigure, cleanText, isImageFileName } = require('./figure-schema.cjs');
+const { SCHEMA_VERSION, IMAGE_EXTS, MAX_ZIP_BYTES, cleanFigure, cleanText, isImageFileName } = require('./figure-schema.cjs');
 const { readPackage, writeFigureDir, exportFigure, isImage, targetId, MAX_FILE_BYTES } = require('./figure-package.cjs');
 
 const SCHEME = 'elf-figure';
@@ -413,6 +413,11 @@ async function scanInbox() {
     const file = path.join(inboxDir, name);
     let buf;
     try {
+      const stat = await fs.promises.stat(file);
+      if (stat.size > MAX_ZIP_BYTES) {
+        await failInboxFile(file, name, new Error('角色包太大（超过 200 MB）'));
+        continue;
+      }
       buf = new Uint8Array(await fs.promises.readFile(file));
     } catch (error) {
       // 还在复制中（被占用）或已被拿走：下次再看
@@ -423,16 +428,21 @@ async function scanInbox() {
       installZip(buf);
       await fs.promises.rm(file, { force: true });
     } catch (error) {
-      log.error('figures', 'Inbox install failed', { name, error });
-      try {
-        await fs.promises.rm(`${file}.failed`, { force: true });
-        await fs.promises.rename(file, `${file}.failed`);
-      } catch (renameError) {
-        log.error('figures', 'Could not mark inbox file as failed', { name, error: renameError });
-      }
-      emit({ type: 'error', message: `安装 ${name} 失败：${error.message}` });
+      await failInboxFile(file, name, error);
     }
   }
+}
+
+/** 安装失败：改名 .zip.failed（不再重试）并提示 */
+async function failInboxFile(file, name, error) {
+  log.error('figures', 'Inbox install failed', { name, error });
+  try {
+    await fs.promises.rm(`${file}.failed`, { force: true });
+    await fs.promises.rename(file, `${file}.failed`);
+  } catch (renameError) {
+    log.error('figures', 'Could not mark inbox file as failed', { name, error: renameError });
+  }
+  emit({ type: 'error', message: `安装 ${name} 失败：${error.message}` });
 }
 
 /** 安装收件文件夹里的所有 .zip（串行执行，不会并发处理同一个文件） */

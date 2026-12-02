@@ -260,3 +260,33 @@ test('one shared file-name rule for packages, store and protocol', () => {
     assert.ok(!schema.isImageFileName(bad), bad);
   }
 });
+
+test('inbox: zip over the 200 MB cap is not read, marked .zip.failed with an error event', async () => {
+  const root = setup();
+  const { MAX_ZIP_BYTES } = require('../figure-schema.cjs');
+  assert.equal(MAX_ZIP_BYTES, 200 * 1024 * 1024);
+  const inbox = path.join(root, 'figures', 'inbox');
+  const big = path.join(inbox, 'big.zip');
+  fs.writeFileSync(big, pkg(fig({ id: 'bigone' })));
+  const realStat = fs.promises.stat;
+  const realRead = fs.promises.readFile;
+  let readBig = false;
+  fs.promises.stat = async (p, ...rest) => {
+    const s = await realStat(p, ...rest);
+    return p === big ? Object.assign(Object.create(Object.getPrototypeOf(s)), s, { size: MAX_ZIP_BYTES + 1 }) : s;
+  };
+  fs.promises.readFile = async (p, ...rest) => {
+    if (p === big) readBig = true;
+    return realRead(p, ...rest);
+  };
+  try {
+    await figures.processInbox();
+  } finally {
+    fs.promises.stat = realStat;
+    fs.promises.readFile = realRead;
+  }
+  assert.equal(readBig, false);
+  assert.equal(figures.get('bigone'), null);
+  assert.deepEqual(fs.readdirSync(inbox), ['big.zip.failed']);
+  assert.ok(events.some((e) => e.type === 'error' && /200 MB/.test(e.message)), JSON.stringify(events));
+});
