@@ -70,6 +70,7 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
+      "!electron/__tests__/**",
       "package.json"
     ],
     "win": {
