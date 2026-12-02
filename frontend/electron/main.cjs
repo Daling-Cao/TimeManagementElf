@@ -17,15 +17,25 @@ const path = require('node:path');
 const log = require('./logger.cjs');
 const dataStore = require('./data-store.cjs');
 const ai = require('./ai.cjs');
-const petThemesStore = require('./pet-themes.cjs');
+const figures = require('./figures.cjs');
+const figureFood = require('./figure-food.cjs');
+const { migrateThemes, legacyThemeToFigureId } = require('./figure-migrate.cjs');
+const { TRIGGERS } = require('./figure-schema.cjs');
+const FIGURE_SLOTS = require('./figure-slots.json');
 const roam = require('./pet-roam.cjs');
 const toy = require('./tease-toy.cjs');
 const focusPill = require('./focus-pill.cjs');
-const catFood = require('./cat-food.cjs');
 const outlook = require('./outlook.cjs');
 
-// 自定义主题文件通过 elf-theme:// 协议加载，协议必须在 ready 之前注册。
-petThemesStore.registerScheme(protocol);
+// 测试 / 排查用：ELF_USER_DATA_DIR 指向另一个用户数据文件夹（必须在 ready 和单实例锁之前设置）。
+const USER_DATA_OVERRIDE = process.env.ELF_USER_DATA_DIR ? path.resolve(process.env.ELF_USER_DATA_DIR) : '';
+if (USER_DATA_OVERRIDE) {
+  fs.mkdirSync(USER_DATA_OVERRIDE, { recursive: true });
+  app.setPath('userData', USER_DATA_OVERRIDE);
+}
+
+// 用户角色的文件通过 elf-figure:// 协议加载，协议必须在 ready 之前注册。
+figures.registerScheme(protocol);
 
 // In dev we load the Vite dev server (VITE_DEV_SERVER_URL is set by the
 // `electron:dev` script); otherwise we load the built files from dist/.
@@ -40,14 +50,16 @@ let mainWindow = null;
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 
-// Theme list reported by the pet renderer (for the context menu).
-let petThemes = [];
-let petSelectedTheme = '';
-// 当前主题的全部状态（含用户新增的），用于「预览动作」菜单。
-let petStates = [];
-// 动作库（和页面共用），用于「预览动作」菜单。
-const PET_ACTIONS = require('./pet-actions.json');
 const PREVIEW_ACTION_MS = 6500;
+// 旧库存等宠物页上报旧主题选择，最多等这么久，之后归到内置 cat。
+const LEGACY_INVENTORY_TIMEOUT_MS = 30_000;
+const ACTION_ID_RE = /^[A-Za-z0-9_-]{1,32}$/;
+const SLOT_IDS = FIGURE_SLOTS.slots.map((s) => s.id);
+const TRIGGER_LABELS = {
+  pomodoro: '番茄钟倒计时走完并写下工作记录',
+  task: '完成一个任务',
+  sprint: '结束一个 Sprint',
+};
 
 // ---------- 应用设置（userData/app-settings.json） ----------
 let settingsFile = '';
@@ -359,6 +371,8 @@ function createPetWindow() {
   });
 
   monitorWindow(petWindow, 'pet-window');
+  // 宠物页每次加载完（含崩溃后重新加载）都给它当前角色。
+  petWindow.webContents.on('did-finish-load', sendFigureToPet);
 
   // 自由活动引擎：直接给小猫页面发动作，不走带日志的 sendPetState（每秒几十次）。
   roam.init(petWindow, {
@@ -449,8 +463,10 @@ function trayMenu() {
     { label: '📊 统计', click: () => openPage('/statistics') },
     { label: '⏱️ vtime 清单', click: () => openPage('/vtime') },
     { type: 'separator' },
+    { label: '角色', submenu: figureSubmenu() },
+    feedMenuItem(activeFigure()),
     {
-      label: petHiddenByUser ? '🐱 显示小猫' : '🙈 隐藏小猫',
+      label: petHiddenByUser ? `🐱 显示${figureNoun()}` : `🙈 隐藏${figureNoun()}`,
       click: () => setPetHidden(!petHiddenByUser),
     },
     { type: 'separator' },
@@ -474,7 +490,7 @@ function createTray() {
     return;
   }
   tray.setToolTip('时间管理小精灵');
-  // 左键：打开 / 收起主界面；右键：菜单（每次重新生成，「显示 / 隐藏小猫」才是最新的）
+  // 左键：打开 / 收起主界面；右键：菜单（每次重新生成，角色、库存和「显示 / 隐藏」才是最新的）
   tray.on('click', toggleMainWindow);
   tray.on('right-click', () => tray && tray.popUpContextMenu(trayMenu()));
 }
@@ -512,16 +528,6 @@ function toggleMainWindow() {
   }
 }
 
-// 小猫当前主题变了（右键菜单 / 编辑页 / 小猫自己回退到默认）：告诉主窗口里的编辑页。
-function setSelectedTheme(id) {
-  const next = String(id || '');
-  if (next === petSelectedTheme) return;
-  petSelectedTheme = next;
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('pet-themes:selected-changed', next);
-  }
-}
-
 function sendPetState(state) {
   log.info('pet-state', 'Sending state to pet renderer', state);
   if (petWindow && !petWindow.isDestroyed()) {
@@ -554,18 +560,299 @@ function setRoamEnabled(enabled) {
   roam.setRoam(!!enabled);
 }
 
-function feedCat(kind) {
-  if (!catFood.consume(kind)) {
-    petToast(kind === 'treat' ? '没有猫条啦，写完番茄钟工作记录就有 🐟' : '没有猫粮啦，完成一个任务就有 🥣');
+// ---------- 角色（figure） ----------
+// 当前角色 id 存在 app-settings.json 的 figureId；不存在（被删 / 换了数据文件夹）时回退到内置 cat。
+let lastSelectedFigureId = '';
+let legacyInventoryTimer = null;
+
+function figuresBuiltinDir() {
+  return isDev ? path.join(__dirname, '..', 'public', 'figures') : path.join(DIST, 'figures');
+}
+
+function figureFoodFile(root) {
+  return path.join(root, 'figures', 'figure-food.json');
+}
+
+/** @returns {{ id: string, name: string, version: string, builtin: boolean, figure: any, baseUrl: string } | null} */
+function activeFigure() {
+  return figures.get(figures.resolveId(readSettings().figureId));
+}
+
+function figureNoun() {
+  const info = activeFigure();
+  return info ? info.figure.texts.noun : '小猫';
+}
+
+function sendToMainWindow(channel, payload) {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
+}
+
+// 角色信息很大，不走带完整日志的 sendPetState。
+function sendFigureToPet() {
+  const info = activeFigure();
+  if (!info) return;
+  log.info('pet-state', 'Sending figure to pet renderer', { id: info.id, version: info.version });
+  if (petWindow && !petWindow.isDestroyed()) petWindow.webContents.send('pet:state', { type: 'figure', info });
+}
+
+/** 把当前角色发给宠物；选中的角色变了（切换 / 删除后回退）时告诉主窗口。 */
+function syncSelectedFigure() {
+  sendFigureToPet();
+  const id = figures.resolveId(readSettings().figureId);
+  if (id !== lastSelectedFigureId) {
+    lastSelectedFigureId = id;
+    sendToMainWindow('figures:selected-changed', id);
+  }
+}
+
+function notifyFiguresChanged() {
+  sendPetState({ type: 'figures-changed' });
+  sendToMainWindow('figures:changed');
+  syncSelectedFigure();
+}
+
+/** figures.cjs 的事件：安装、修改（含外部改 figure.json）、错误。 */
+function onFiguresEvent(evt) {
+  if (evt.type === 'error') {
+    if (evt.message) petToast(evt.message);
     return;
   }
-  roam.hold(5500);
-  log.info('cat-food', 'Fed the cat', { kind, ...catFood.snapshot() });
-  sendPetState({ type: 'feed', kind, inventory: catFood.snapshot() });
+  if (evt.type === 'installed') {
+    const info = figures.get(evt.id);
+    if (info) petToast(`已安装角色 ${info.name} ${info.version}`);
+  }
+  notifyFiguresChanged();
+}
+
+function selectFigure(id) {
+  const info = figures.get(String(id || ''));
+  if (!info) {
+    log.warn('figures', 'Select ignored: unknown figure', { id });
+    return;
+  }
+  writeSettings({ figureId: info.id });
+  log.info('figures', 'Figure selected', { id: info.id });
+  syncSelectedFigure();
+}
+
+function dialogOwner(event) {
+  const win = event ? BrowserWindow.fromWebContents(event.sender) : null;
+  if (win && !win.isDestroyed()) return win;
+  return mainWindow && mainWindow.isVisible() ? mainWindow : petWindow;
+}
+
+const MAX_ZIP_BYTES = 200 * 1024 * 1024;
+
+async function importFigureZip(owner) {
+  const result = await dialog.showOpenDialog(owner, {
+    title: '导入角色包',
+    buttonLabel: '导入',
+    filters: [{ name: '角色包', extensions: ['zip'] }],
+    properties: ['openFile'],
+  });
+  if (result.canceled || !result.filePaths[0]) return null;
+  const file = result.filePaths[0];
+  try {
+    const stat = await fs.promises.stat(file);
+    if (stat.size > MAX_ZIP_BYTES) throw new Error('角色包太大（超过 200 MB）');
+    const info = figures.installZip(new Uint8Array(await fs.promises.readFile(file)));
+    log.info('figures', 'Figure imported', { file, id: info && info.id });
+    return info;
+  } catch (error) {
+    log.error('figures', 'Figure import failed', { file, error });
+    petToast(error.message || String(error));
+    return null;
+  }
+}
+
+async function exportFigureZip(id, owner) {
+  const info = figures.get(String(id || ''));
+  if (!info) return null;
+  const safeVersion = String(info.version).replace(/[\\/:*?"<>|\s]/g, '_');
+  const result = await dialog.showSaveDialog(owner, {
+    title: '导出角色包',
+    defaultPath: path.join(app.getPath('downloads'), `${info.id}-${safeVersion}.zip`),
+    filters: [{ name: '角色包', extensions: ['zip'] }],
+  });
+  if (result.canceled || !result.filePath) return null;
+  try {
+    await fs.promises.writeFile(result.filePath, figures.exportZip(info.id));
+    log.info('figures', 'Figure exported', { id: info.id, file: result.filePath });
+    return result.filePath;
+  } catch (error) {
+    log.error('figures', 'Figure export failed', { id: info.id, error });
+    petToast(error.message || String(error));
+    return null;
+  }
+}
+
+function openFiguresFolder(id) {
+  let dir;
+  try {
+    dir = figures.folder(id);
+  } catch (error) {
+    petToast(error.message || String(error));
+    return;
+  }
+  log.info('figures', 'Open figures folder requested', { dir });
+  shell.openPath(dir).then((errorMessage) => {
+    if (errorMessage) log.error('figures', 'Could not open figures folder', { dir, errorMessage });
+  });
+}
+
+/** 预览当前角色的一个动作（或情境）。kind 不给时：先按动作找，再按情境找。 */
+function previewFigure(id, kind) {
+  const info = activeFigure();
+  if (!info || typeof id !== 'string' || !ACTION_ID_RE.test(id)) return;
+  const k =
+    kind || (Object.hasOwn(info.figure.actions, id) ? 'action' : SLOT_IDS.includes(id) ? 'slot' : '');
+  if (!k) return;
+  roam.hold(PREVIEW_ACTION_MS);
+  sendPetState({ type: 'preview', kind: k, id });
+}
+
+function servingsLeft(food, inventory) {
+  const e = inventory.foods.find((f) => f.id === food.id);
+  return e ? e.servings + e.units * food.servingsPerUnit : 0;
+}
+
+function feedFigure(foodId) {
+  const info = activeFigure();
+  if (!info) return;
+  const food = info.figure.foods.find((f) => f.id === foodId);
+  if (!food) return;
+  if (!figureFood.consume(info.figure, foodId)) {
+    petToast(food.toastEmpty);
+    return;
+  }
+  roam.hold(food.eatSeconds * 1000 + 500);
+  const inventory = figureFood.snapshot(info.figure);
+  log.info('figure-food', 'Fed the figure', { figureId: info.id, foodId });
+  sendPetState({ type: 'feed', foodId, inventory });
+}
+
+/** 旧 cat-food.json 的库存归到宠物页上报的旧主题对应的角色（30 秒没上报就归到 cat）。 */
+function finishLegacyInventory(themeId) {
+  clearTimeout(legacyInventoryTimer);
+  legacyInventoryTimer = null;
+  if (!readSettings().pendingLegacyInventory) return;
+  const figureId = figures.resolveId(legacyThemeToFigureId(themeId));
+  const legacyFile = path.join(app.getPath('userData'), 'cat-food.json');
+  let old = null;
+  try {
+    old = JSON.parse(fs.readFileSync(legacyFile, 'utf8'));
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      log.warn('figure-food', 'Could not read legacy cat-food.json', { error: error.message });
+    }
+  }
+  if (old) figureFood.importLegacy(old, figureId);
+  const patch = { pendingLegacyInventory: false };
+  if (!readSettings().figureId) patch.figureId = figureId;
+  writeSettings(patch);
+  log.info('figure-food', 'Legacy inventory handled', { themeId, figureId, imported: !!old });
+  syncSelectedFigure();
+}
+
+/** 启动：角色仓库 → 一次性迁移旧主题 → 库存。 */
+function initFigures(dataRoot) {
+  const builtinDir = figuresBuiltinDir();
+  figures.init({ builtinDir, root: dataRoot, protocol, net, onChange: onFiguresEvent });
+  if (!readSettings().figuresMigrated) {
+    try {
+      const { migrated } = migrateThemes({
+        oldRoot: path.join(app.getPath('userData'), 'pet-themes'),
+        figuresRoot: path.join(dataRoot, 'figures'),
+        catDir: path.join(builtinDir, 'cat'),
+        log: { warn: (message) => log.warn('figure-migrate', String(message)) },
+      });
+      log.info('figure-migrate', 'Old custom themes migrated', { migrated });
+      if (migrated.length > 0) figures.setRoot(dataRoot);
+    } catch (error) {
+      log.error('figure-migrate', 'Theme migration failed', { error });
+    }
+    writeSettings({ figuresMigrated: 1, pendingLegacyInventory: true });
+  }
+  figureFood.init(figureFoodFile(dataRoot));
+  lastSelectedFigureId = figures.resolveId(readSettings().figureId);
+  if (readSettings().pendingLegacyInventory) {
+    legacyInventoryTimer = setTimeout(() => finishLegacyInventory(''), LEGACY_INVENTORY_TIMEOUT_MS);
+  }
+}
+
+/** 数据文件夹换了：角色和库存跟过去（copyMissingTree 已经把 figures/ 复制过去）。 */
+function moveFiguresToRoot(dataRoot) {
+  try {
+    figures.setRoot(dataRoot);
+    figureFood.setFile(figureFoodFile(dataRoot));
+  } catch (error) {
+    log.error('figures', 'Could not switch figures to the new data folder', { dataRoot, error });
+  }
+  notifyFiguresChanged();
+}
+
+// ---------- 菜单里和角色有关的部分（宠物右键菜单、托盘共用） ----------
+function figureSubmenu() {
+  const currentId = figures.resolveId(readSettings().figureId);
+  return [
+    ...figures.list().map((f) => ({
+      label: f.name,
+      type: 'radio',
+      checked: f.id === currentId,
+      click: () => selectFigure(f.id),
+    })),
+    { type: 'separator' },
+    { label: '📦 导入角色包…', click: () => importFigureZip(dialogOwner()) },
+    { label: '📂 打开角色文件夹', click: () => openFiguresFolder() },
+    { label: '🎨 编辑角色…', click: () => openPage('/figures') },
+  ];
+}
+
+function feedMenuItem(info) {
+  if (!info) return { label: '🍖 喂猫', enabled: false };
+  const { foods, texts } = info.figure;
+  if (foods.length === 0) {
+    return { label: texts.feedMenu, submenu: [{ label: '（这个角色没有食物）', enabled: false }] };
+  }
+  const inventory = figureFood.snapshot(info.figure);
+  const earnLines = foods.flatMap((food) =>
+    food.earnedBy.map((e) => ({
+      label: `${TRIGGER_LABELS[e.trigger]} → ${food.name} ×${e.amount}`,
+      enabled: false,
+    })),
+  );
+  return {
+    label: texts.feedMenu,
+    submenu: [
+      ...foods.map((food) => ({
+        label: `${food.emoji} 喂${food.name}（剩 ${servingsLeft(food, inventory)} 次）`,
+        click: () => feedFigure(food.id),
+      })),
+      ...(earnLines.length > 0 ? [{ type: 'separator' }, ...earnLines] : []),
+    ],
+  };
+}
+
+function previewSubmenu(info) {
+  const actions = info
+    ? Object.entries(info.figure.actions).map(([id, a]) => ({
+        label: a.name === id ? id : `${a.name}（${id}）`,
+        click: () => previewFigure(id, 'action'),
+      }))
+    : [];
+  const slots = FIGURE_SLOTS.groups.map((g) => ({
+    label: g.name,
+    submenu: FIGURE_SLOTS.slots
+      .filter((slot) => slot.group === g.id)
+      .map((slot) => ({ label: slot.name, click: () => previewFigure(slot.id, 'slot') })),
+  }));
+  return [...(actions.length > 0 ? [...actions, { type: 'separator' }] : []), ...slots];
 }
 
 function showPetMenu() {
   log.info('pet-menu', 'Opening context menu');
+  const figureInfo = activeFigure();
+  const noun = figureInfo ? figureInfo.figure.texts.noun : '小猫';
   const template = [
     { label: '📅 规划今天', click: openPlanner },
     { label: '🔍 搜索任务', click: openSearch },
@@ -598,7 +885,7 @@ function showPetMenu() {
       })),
     },
     {
-      label: '🦋 逗猫模式',
+      label: figureInfo ? figureInfo.figure.texts.teaseMenu : '🦋 逗猫模式',
       submenu: [
         {
           label: roam.isTeasing() ? '结束逗猫（Ctrl+Alt+T）' : '开始逗猫（Ctrl+Alt+T）',
@@ -622,45 +909,9 @@ function showPetMenu() {
         { label: '清除自定义玩具', enabled: toy.hasCustom(), click: () => toy.removeCustom() },
       ],
     },
-    {
-      label: '🍖 喂猫',
-      submenu: (() => {
-        const inv = catFood.snapshot();
-        return [
-          {
-            label: `🐟 喂猫条（剩 ${inv.treats} 根）`,
-            enabled: inv.treats > 0,
-            click: () => feedCat('treat'),
-          },
-          {
-            label: `🥣 喂猫粮（剩 ${inv.packs} 包 · 还能喂 ${inv.servings} 次）`,
-            enabled: inv.servings > 0,
-            click: () => feedCat('kibble'),
-          },
-          { type: 'separator' },
-          { label: '番茄钟倒计时走完并写下工作记录 → 猫条 ×1', enabled: false },
-          { label: '完成一个任务 → 猫粮 ×1 小包（够吃 2 次）', enabled: false },
-          { type: 'separator' },
-          { label: `累计喂过：猫条 ${inv.fedTreats} 根 · 猫粮 ${inv.fedMeals} 餐`, enabled: false },
-        ];
-      })(),
-    },
+    feedMenuItem(figureInfo),
     { type: 'separator' },
-    {
-      label: '主题',
-      submenu:
-        petThemes.length > 0
-          ? petThemes.map((t) => ({
-              label: t.name,
-              type: 'radio',
-              checked: t.id === petSelectedTheme,
-              click: () => {
-                setSelectedTheme(t.id);
-                sendPetState({ type: 'theme', id: t.id });
-              },
-            }))
-          : [{ label: '（加载中…）', enabled: false }],
-    },
+    { label: '角色', submenu: figureSubmenu() },
     {
       label: '大小',
       submenu: [0.3, 0.4, 0.5, 0.75, 1, 1.5].map((v) => ({
@@ -673,39 +924,7 @@ function showPetMenu() {
         },
       })),
     },
-    { label: '🎨 自定义动画…', click: () => openPage('/pet-themes') },
-    {
-      label: '预览动作',
-      submenu: (petStates.length > 0
-        ? petStates
-        : [
-            { id: 'idle', name: '😴 闲置 · 睡觉' },
-            { id: 'focus', name: '🐱 专注 · 猫头' },
-            { id: 'celebrate', name: '🚩 完成 · 挥旗' },
-            { id: 'play', name: '✨ 调皮 · 蹦跳' },
-          ]
-      )
-        .map((s) => ({
-          label: s.name,
-          click: () => sendPetState({ type: 'preview', state: s.id }),
-        }))
-        .concat(
-          [{ type: 'separator' }],
-          // 动作库里的全部动作（走路、跳跃、休息、逗猫、喂猫…），没上传素材的按默认效果预览
-          PET_ACTIONS.groups.map((g) => ({
-            label: g.name,
-            submenu: PET_ACTIONS.actions
-              .filter((a) => a.group === g.id)
-              .map((a) => ({
-                label: a.name,
-                click: () => {
-                  roam.hold(PREVIEW_ACTION_MS);
-                  sendPetState({ type: 'preview-action', action: a.id });
-                },
-              })),
-          })),
-        ),
-    },
+    { label: '预览动作', submenu: previewSubmenu(figureInfo) },
     { type: 'separator' },
     {
       label: '打开运行日志',
@@ -752,6 +971,7 @@ function showPetMenu() {
 
         try {
           const change = dataStore.setDataRoot(result.filePaths[0]);
+          if (change.changed) moveFiguresToRoot(change.dataRoot);
           if (change.changed && mainWindow && !mainWindow.isDestroyed()) {
             mainWindow.webContents.send('data:root-changed', {
               dataRoot: change.dataRoot,
@@ -773,7 +993,7 @@ function showPetMenu() {
     },
     { type: 'separator' },
     {
-      label: '🙈 隐藏小猫（Ctrl+Alt+P 或再次打开程序可找回）',
+      label: `🙈 隐藏${noun}（Ctrl+Alt+P 或再次打开程序可找回）`,
       click: () => setPetHidden(true),
     },
     {
@@ -800,15 +1020,6 @@ ipcMain.on('pet:move', (_event, x, y) => {
 });
 ipcMain.on('pet:drag', (_event, active) => roam.setDragging(!!active));
 ipcMain.on('pet:cat-size', (_event, px) => roam.setCatSize(Number(px)));
-ipcMain.handle('food:get', () => catFood.snapshot());
-// 主窗口上报奖励：kind = 'treat'（猫条）| 'kibble'（猫粮），key 用来防止重复发放。
-ipcMain.on('food:award', (_event, kind, key) => {
-  const result = catFood.award(String(kind), String(key || ''));
-  if (result.granted) {
-    roam.hold(4500);
-    sendPetState({ type: 'reward', kind, inventory: result.inventory });
-  }
-});
 ipcMain.on('main:toggle', toggleMainWindow);
 ipcMain.on('main:show', showMainWindow);
 ipcMain.on('main:hide', () => {
@@ -848,60 +1059,66 @@ ipcMain.on('dialog:alert', (event, message) => {
   event.returnValue = null;
 });
 ipcMain.on('pet:contextmenu', showPetMenu);
-ipcMain.on('pet:themes', (_event, payload) => {
-  petThemes = (payload && payload.themes) || [];
-  setSelectedTheme((payload && payload.selectedId) || '');
-  if (payload && payload.scale >= 0.2 && payload.scale <= 2) petScale = payload.scale;
-  petStates = Array.isArray(payload && payload.states) ? payload.states.slice(0, 40) : [];
-  log.info('themes', 'Pet themes reported', {
-    selectedId: petSelectedTheme,
-    themes: petThemes,
-  });
+ipcMain.on('pet:scale', (_event, scale) => {
+  const v = Number(scale);
+  if (v >= 0.2 && v <= 2) petScale = v;
 });
-// ---------- 自定义动画主题 ----------
-function notifyThemesChanged() {
-  sendPetState({ type: 'themes-changed' });
-}
+ipcMain.on('pet:legacy-theme', (_event, themeId) => finishLegacyInventory(String(themeId || '').slice(0, 80)));
 
-function themeCall(action, fn) {
+// ---------- 角色包 ----------
+function figureCall(action, fn) {
   try {
-    const result = fn();
-    if (action !== 'list') notifyThemesChanged();
-    return { ok: true, result };
+    return { ok: true, result: fn() };
   } catch (error) {
-    log.error('pet-themes', `Theme ${action} failed`, error);
+    log.error('figures', `Figure ${action} failed`, error);
     return { ok: false, error: error.message || String(error) };
   }
 }
 
-ipcMain.handle('pet-themes:list', () => petThemesStore.list());
-ipcMain.handle('pet-themes:selected', () => petSelectedTheme);
-ipcMain.handle('pet-themes:create', (_event, input) =>
-  themeCall('create', () => petThemesStore.create(input || {})),
+ipcMain.handle('figures:list', () => figures.list());
+ipcMain.handle('figures:selected', () => figures.resolveId(readSettings().figureId));
+ipcMain.handle('figures:create', (_event, input) =>
+  figureCall('create', () => figures.create(input && typeof input === 'object' ? input : {})),
 );
-ipcMain.handle('pet-themes:update', (_event, id, patch) =>
-  themeCall('update', () => petThemesStore.update(id, patch || {})),
+ipcMain.handle('figures:update', (_event, id, patch) => figureCall('update', () => figures.update(id, patch)));
+ipcMain.handle('figures:set-action-file', (_event, id, actionId, side, data, ext) =>
+  figureCall('set-action-file', () => figures.setActionFile(id, actionId, side, data, ext)),
 );
-ipcMain.handle('pet-themes:set-file', (_event, id, state, data) =>
-  themeCall('set-file', () => petThemesStore.setStateFile(id, state, data)),
+ipcMain.handle('figures:clear-action-file', (_event, id, actionId, side) =>
+  figureCall('clear-action-file', () => figures.clearActionFile(id, actionId, side)),
 );
-ipcMain.handle('pet-themes:clear-file', (_event, id, state) =>
-  themeCall('clear-file', () => petThemesStore.clearStateFile(id, state)),
+ipcMain.handle('figures:set-food-icon', (_event, id, foodId, data, ext) =>
+  figureCall('set-food-icon', () => figures.setFoodIcon(id, foodId, data, ext)),
 );
-ipcMain.handle('pet-themes:remove', (_event, id) =>
-  themeCall('remove', () => petThemesStore.remove(id)),
+ipcMain.handle('figures:remove', (_event, id) =>
+  figureCall('remove', () => {
+    figures.remove(id);
+    return true;
+  }),
 );
-ipcMain.on('pet-themes:select', (_event, id) => {
-  setSelectedTheme(id);
-  sendPetState({ type: 'theme', id: petSelectedTheme });
+ipcMain.handle('figures:import', (event) => importFigureZip(dialogOwner(event)));
+ipcMain.handle('figures:export', (event, id) => exportFigureZip(id, dialogOwner(event)));
+ipcMain.handle('figures:inventory', () => {
+  const info = activeFigure();
+  return info ? figureFood.snapshot(info.figure) : { figureId: '', foods: [] };
 });
-ipcMain.on('pet-themes:preview', (_event, state) => {
-  if (/^(idle|focus|celebrate|play|s-[a-z0-9]{4,16}|act-[a-z]{2,16}-[lr])$/.test(String(state))) {
-    sendPetState({ type: 'preview', state });
+ipcMain.on('figures:select', (_event, id) => selectFigure(id));
+ipcMain.on('figures:preview', (_event, actionOrSlot) => previewFigure(String(actionOrSlot || '')));
+ipcMain.on('figures:open-folder', (_event, id) => openFiguresFolder(typeof id === 'string' && id ? id : undefined));
+
+// 主窗口上报奖励时机；key 用来防止重复发放（全局只发一次，只发给当前角色）。
+ipcMain.on('food:award', (_event, trigger, key) => {
+  if (!TRIGGERS.includes(trigger) || typeof key !== 'string' || !key || key.length > 200) {
+    log.warn('figure-food', 'Invalid award ignored', { trigger, key: String(key).slice(0, 80) });
+    return;
   }
-});
-ipcMain.on('pet-themes:open-folder', () => {
-  shell.openPath(petThemesStore.getRoot());
+  const info = activeFigure();
+  if (!info) return;
+  const { granted, inventory } = figureFood.award(trigger, key, info.figure);
+  if (granted.length > 0) {
+    roam.hold(4500);
+    sendPetState({ type: 'reward', granted, inventory });
+  }
 });
 
 // 开始番茄钟：小猫先跑到屏幕右下角（上班），到了才切到工作模式，并告诉主窗口开始倒计时
@@ -1066,11 +1283,13 @@ if (!hasSingleInstanceLock) {
 
   app.whenReady().then(() => {
     log.init(app);
-    dataStore.init(app);
-    ai.init(app);
-    petThemesStore.init(app, protocol, net);
+    if (USER_DATA_OVERRIDE) {
+      log.info('app', 'userData overridden by ELF_USER_DATA_DIR', { userData: USER_DATA_OVERRIDE });
+    }
     settingsFile = path.join(app.getPath('userData'), 'app-settings.json');
-    catFood.init(app);
+    const dataRoot = dataStore.init(app);
+    ai.init(app);
+    initFigures(dataRoot);
     toy.init({
       dir: path.join(app.getPath('userData'), 'tease-toy'),
       getSettings: readSettings,
@@ -1121,6 +1340,8 @@ app.on('before-quit', () => {
   app.isQuitting = true;
   roam.shutdown();
   focusPill.destroy();
+  figures.close();
+  clearTimeout(legacyInventoryTimer);
   log.info('app', 'before-quit');
 });
 app.on('will-quit', () => {

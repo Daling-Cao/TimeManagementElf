@@ -15,12 +15,11 @@ import {
   saveThemeId,
   stateMotion,
   stateSize,
-  themeStates,
 } from './theme';
 import type { PetTheme } from './theme';
+import type { Inventory } from './figure';
 import type {
   CustomPetTheme,
-  FoodInventory,
   FoodKind,
   PetBehavior,
   PetMotionMessage,
@@ -138,7 +137,7 @@ const DesktopPet = () => {
   const [heartsKey, setHeartsKey] = useState(0);
   // 吃完后的满足动作（舔嘴、冒爱心）持续一小会儿
   const [satisfied, setSatisfied] = useState(false);
-  const [food, setFood] = useState<FoodInventory | null>(null);
+  const [food, setFood] = useState<Inventory | null>(null);
   const [themeId, setThemeId] = useState<string>(() => loadThemeId());
   // 用户上传的主题由主进程保存；null = 还没读到（先别把保存的选择当成无效）。
   const [customThemes, setCustomThemes] = useState<CustomPetTheme[] | null>(
@@ -194,19 +193,21 @@ const DesktopPet = () => {
     }
   }, [customThemes, themes, themeId]);
 
-  // Keep the main-process context menu's theme list + selection in sync.
+  // 主进程迁移旧库存 / 选中角色要用到旧的主题选择：启动时上报一次（Task 8 起由新的宠物页负责）。
   useEffect(() => {
-    if (customThemes === null) return;
-    window.petAPI?.reportThemes({
-      themes: themes.map((t) => ({
-        id: t.id,
-        name: t.kind === 'custom' ? `🎨 ${t.name}` : t.name,
-      })),
-      selectedId: getTheme(themeId, themes).id,
-      scale,
-      states: themeStates(getTheme(themeId, themes)).map((s) => ({ id: s.id, name: s.name })),
-    });
-  }, [themes, themeId, customThemes, scale]);
+    let legacy = '';
+    try {
+      legacy = localStorage.getItem('pet-theme') ?? '';
+    } catch {
+      /* 读不到就当没有 */
+    }
+    window.petAPI?.reportLegacyTheme(legacy);
+  }, []);
+
+  // 右键菜单「大小」的勾选
+  useEffect(() => {
+    window.petAPI?.reportScale(scale);
+  }, [scale]);
 
   // ---- window size follows the theme's largest animation ------------------
   const maxSize = Math.round(maxThemeSize(theme) * scale);
@@ -297,7 +298,7 @@ const DesktopPet = () => {
       } else if (data.type === 'reward') {
         setFood(data.inventory);
         showToast(
-          data.kind === 'treat' ? '获得 1 根猫条 🐟 记录写完啦' : '获得 1 小包猫粮 🥣 够吃 2 次',
+          data.granted.some((g) => g.foodId === 'treat') ? '获得 1 根猫条 🐟 记录写完啦' : '获得 1 小包猫粮 🥣 够吃 2 次',
           5,
         );
         const state = hasState(t, b.celebrate.state) ? b.celebrate.state : 'celebrate';
@@ -305,8 +306,9 @@ const DesktopPet = () => {
       } else if (data.type === 'feed') {
         setFood(data.inventory);
         window.clearTimeout(eatingTimer.current);
-        setEating(data.kind);
-        showToast(data.kind === 'treat' ? '吧唧吧唧~ 好吃! 🐟' : '嘎吱嘎吱~ 🥣', EATING_SECONDS);
+        const kind: FoodKind = data.foodId === 'treat' ? 'treat' : 'kibble';
+        setEating(kind);
+        showToast(kind === 'treat' ? '吧唧吧唧~ 好吃! 🐟' : '嘎吱嘎吱~ 🥣', EATING_SECONDS);
         eatingTimer.current = window.setTimeout(() => {
           setEating(null);
           setHeartsKey((k) => k + 1);
@@ -338,7 +340,7 @@ const DesktopPet = () => {
         const state = hasState(t, b.celebrate.state) ? b.celebrate.state : 'celebrate';
         playTransient({ kind: 'celebrate', state }, b.celebrate.seconds);
       } else if (data.type === 'preview') {
-        playTransient({ kind: 'preview', state: data.state }, PREVIEW_SECONDS);
+        playTransient({ kind: 'preview', state: data.id }, PREVIEW_SECONDS);
       } else if (data.type === 'preview-action') {
         stopTransient();
         window.clearTimeout(previewTimer.current);
@@ -544,7 +546,7 @@ const DesktopPet = () => {
   // 专注时的任务标题在单独的固定小窗里（electron/focus-pill.cjs），不跟着小猫走
   const focusing = activity.focus && !transient;
   const isCelebrating = transient?.kind === 'celebrate';
-  const inventoryText = food ? `  🐟${food.treats} 🥣${food.servings}` : '';
+  const inventoryText = food ? '  ' + food.foods.map((f) => `${f.emoji}${f.units + f.servings}`).join(' ') : '';
   const bubbleText = toast
     ? toast
     : isCelebrating

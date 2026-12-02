@@ -1,3 +1,5 @@
+import type { Figure, FigureInfo, Inventory, RewardGrant, RewardTrigger } from './figure';
+
 /** 四个内置状态（内置主题都有这四个动画）。 */
 export type PetVisualState = 'idle' | 'focus' | 'celebrate' | 'play';
 /** 内置状态，或用户新增的状态（'s-xxxx'）。 */
@@ -30,7 +32,10 @@ export interface PetThemeInfo {
   name: string;
 }
 
-/** 猫条 / 猫粮库存（主进程 userData/cat-food.json）。 */
+/**
+ * 猫条 / 猫粮库存（旧的 userData/cat-food.json）。
+ * @deprecated removed in Task 11 — 现在是 Inventory（src/pet/figure.ts）
+ */
 export interface FoodInventory {
   /** 猫条（根） */
   treats: number;
@@ -44,6 +49,7 @@ export interface FoodInventory {
   packsEarned: number;
 }
 
+/** @deprecated removed in Task 11 */
 export type FoodKind = 'treat' | 'kibble';
 
 /** 自由活动引擎（主进程）发来的动作：贴着什么、朝哪、是否在走/跳。 */
@@ -73,16 +79,60 @@ export interface PetMotionMessage {
 export type PetStateMessage =
   | PetMotionMessage
   | { type: 'toast'; text: string }
-  | { type: 'feed'; kind: FoodKind; inventory: FoodInventory }
-  | { type: 'reward'; kind: FoodKind; inventory: FoodInventory }
+  /** 当前角色（启动时、切换或角色内容变了时） */
+  | { type: 'figure'; info: FigureInfo }
+  /** 已安装角色列表变了 */
+  | { type: 'figures-changed' }
+  | { type: 'feed'; foodId: string; inventory: Inventory }
+  | { type: 'reward'; granted: RewardGrant[]; inventory: Inventory }
   | { type: 'focus'; active: boolean; title?: string }
   | { type: 'celebrate' }
-  | { type: 'preview'; state: PetStateId }
-  | { type: 'preview-action'; action: string }
+  /** 「预览动作」：当前角色的动作 id，或情境 id */
+  | { type: 'preview'; kind: 'action' | 'slot'; id: string }
   | { type: 'activity'; paused: boolean; onBreak: boolean }
-  | { type: 'theme'; id: string }
   | { type: 'scale'; scale: number }
+  /** @deprecated removed in Task 11 */
+  | { type: 'preview-action'; action: string }
+  /** @deprecated removed in Task 11 */
+  | { type: 'theme'; id: string }
+  /** @deprecated removed in Task 11 */
   | { type: 'themes-changed' };
+
+export type FigureResult<T> = { ok: true; result: T } | { ok: false; error: string };
+
+/** 新建 / 修改角色时可以带的字段（主进程清洗后写回 figure.json）。 */
+export type FigurePatch = Partial<Omit<Figure, 'schemaVersion' | 'id'>>;
+
+/** 角色包：设置页和宠物窗口都会用到。 */
+export interface FiguresAPI {
+  list: () => Promise<FigureInfo[]>;
+  /** 当前选中的角色 id（不存在时已回退到 'cat'） */
+  getSelected: () => Promise<string>;
+  /** 切换到这个角色（主进程记住选择，写入 app-settings.json） */
+  select: (id: string) => void;
+  /** 复制一个角色成新的用户角色 */
+  create: (input: { copyFrom: string; name?: string }) => Promise<FigureResult<FigureInfo>>;
+  update: (id: string, patch: FigurePatch) => Promise<FigureResult<FigureInfo>>;
+  /** data：页面读取的文件内容；ext：gif / png / webp / jpg */
+  setActionFile: (id: string, actionId: string, side: 'l' | 'r', data: Uint8Array, ext: string) => Promise<FigureResult<FigureInfo>>;
+  clearActionFile: (id: string, actionId: string, side: 'l' | 'r') => Promise<FigureResult<FigureInfo>>;
+  setFoodIcon: (id: string, foodId: string, data: Uint8Array, ext: string) => Promise<FigureResult<FigureInfo>>;
+  remove: (id: string) => Promise<FigureResult<boolean>>;
+  /** 主进程打开文件选择框并安装；取消或失败（错误以提示显示）时为 null */
+  importZip: () => Promise<FigureInfo | null>;
+  /** 主进程打开保存框导出 zip；返回保存的路径，取消或失败时为 null */
+  exportZip: (id: string) => Promise<string | null>;
+  /** 打开角色文件夹（不给 id 时打开 figures/ 根目录） */
+  openFolder: (id?: string) => void;
+  /** 让桌面宠物立刻播放当前角色的某个动作（或情境） */
+  preview: (actionOrSlot: string) => void;
+  /** 当前角色的食物库存 */
+  getInventory: () => Promise<Inventory>;
+  /** 角色列表或内容变了；返回取消订阅函数 */
+  onChanged: (cb: () => void) => () => void;
+  /** 当前选中的角色变了（菜单切换、删除后回退…）；返回取消订阅函数 */
+  onSelectedChanged: (cb: (id: string) => void) => () => void;
+}
 
 /** 用户自定义主题（主进程 userData/pet-themes 里保存）。 */
 export interface CustomPetTheme {
@@ -116,8 +166,10 @@ export interface CustomPetThemePatch {
   behavior?: PetBehavior;
 }
 
+/** @deprecated removed in Task 11 */
 export type PetThemeResult<T> = { ok: true; result: T } | { ok: false; error: string };
 
+/** @deprecated removed in Task 11 — 用 FiguresAPI */
 export interface PetThemesAPI {
   list: () => Promise<CustomPetTheme[]>;
   getSelected: () => Promise<string>;
@@ -156,17 +208,21 @@ export interface PetAPI {
   dragging: (active: boolean) => void;
   /** (pet window) 小猫当前显示大小（px），用于把脚底贴到边缘上。 */
   setCatSize: (px: number) => void;
-  /** (main window) 发放喂猫奖励；同一个 key 只会奖励一次。 */
-  awardFood: (kind: FoodKind, key: string) => void;
-  /** 当前猫条 / 猫粮库存。 */
-  getFood: () => Promise<FoodInventory>;
-  /** (pet window) Report available themes + current selection for the menu. */
-  reportThemes: (payload: {
+  /** (main window) 发放奖励：trigger 是时机，同一个 key 全局只奖励一次（只发给当前角色）。 */
+  award: (trigger: RewardTrigger, key: string) => void;
+  /** 当前角色的食物库存。 */
+  getFood: () => Promise<Inventory>;
+  /** (pet window) 启动时上报一次旧的 localStorage['pet-theme']，主进程据此迁移旧库存 / 选中角色。 */
+  reportLegacyTheme: (themeId: string) => void;
+  /** (pet window) 上报整体缩放（1 = 100%），用于右键菜单「大小」的勾选。 */
+  reportScale: (scale: number) => void;
+  /** @deprecated removed in Task 11 — 用 award(trigger, key) */
+  awardFood?: (kind: FoodKind, key: string) => void;
+  /** @deprecated removed in Task 11 — 主进程不再接收 */
+  reportThemes?: (payload: {
     themes: PetThemeInfo[];
     selectedId: string;
-    /** 整体缩放（1 = 100%） */
     scale?: number;
-    /** 当前主题的全部状态（「预览动作」菜单） */
     states: { id: PetStateId; name: string }[];
   }) => void;
   /** (pet window) Subscribe to state messages; returns an unsubscribe fn. */
@@ -293,7 +349,9 @@ declare global {
     appAPI?: AppAPI;
     petAPI?: PetAPI;
     toyAPI?: ToyAPI;
+    /** @deprecated removed in Task 11 */
     petThemesAPI?: PetThemesAPI;
+    figuresAPI?: FiguresAPI;
     dataAPI?: DesktopDataAPI;
     dialogAPI?: DialogAPI;
   }

@@ -37,11 +37,14 @@ contextBridge.exposeInMainWorld('petAPI', {
   dragging: (active) => ipcRenderer.send('pet:drag', !!active),
   // Pet window: 小猫当前显示大小（px），引擎据此把小猫脚底贴到边缘上。
   setCatSize: (px) => ipcRenderer.send('pet:cat-size', px),
-  // 喂猫奖励：main window 上报；kind = 'treat' | 'kibble'，key 保证同一件事只奖励一次。
-  awardFood: (kind, key) => ipcRenderer.send('food:award', kind, String(key)),
-  getFood: () => ipcRenderer.invoke('food:get'),
-  // Pet window reports its theme list so the main process can build the menu.
-  reportThemes: (payload) => ipcRenderer.send('pet:themes', payload),
+  // 奖励：main window 上报时机（pomodoro / task / sprint）；key 保证同一件事只奖励一次。
+  award: (trigger, key) => ipcRenderer.send('food:award', String(trigger), String(key)),
+  // 当前角色的食物库存
+  getFood: () => ipcRenderer.invoke('figures:inventory'),
+  // Pet window：启动时上报一次旧的 localStorage['pet-theme']（迁移旧库存 / 选中角色）。
+  reportLegacyTheme: (themeId) => ipcRenderer.send('pet:legacy-theme', String(themeId || '')),
+  // Pet window：整体缩放，用于右键菜单「大小」的勾选。
+  reportScale: (scale) => ipcRenderer.send('pet:scale', Number(scale)),
   // Pet window subscribes to state messages forwarded by the main process.
   onState: (cb) => {
     const listener = (_event, data) => cb(data);
@@ -59,23 +62,33 @@ contextBridge.exposeInMainWorld('toyAPI', {
   },
 });
 
-// 自定义小猫动画：主窗口里的编辑页和小猫窗口都会用到。
-contextBridge.exposeInMainWorld('petThemesAPI', {
-  list: () => ipcRenderer.invoke('pet-themes:list'),
-  getSelected: () => ipcRenderer.invoke('pet-themes:selected'),
-  create: (input) => ipcRenderer.invoke('pet-themes:create', input),
-  update: (id, patch) => ipcRenderer.invoke('pet-themes:update', id, patch),
-  // data: Uint8Array（页面里读取的文件内容）
-  setStateFile: (id, state, data) => ipcRenderer.invoke('pet-themes:set-file', id, state, data),
-  clearStateFile: (id, state) => ipcRenderer.invoke('pet-themes:clear-file', id, state),
-  remove: (id) => ipcRenderer.invoke('pet-themes:remove', id),
-  select: (id) => ipcRenderer.send('pet-themes:select', id),
-  preview: (state) => ipcRenderer.send('pet-themes:preview', state),
-  openFolder: () => ipcRenderer.send('pet-themes:open-folder'),
+// 角色包：主窗口里的设置页和宠物窗口都会用到。
+contextBridge.exposeInMainWorld('figuresAPI', {
+  list: () => ipcRenderer.invoke('figures:list'),
+  getSelected: () => ipcRenderer.invoke('figures:selected'),
+  select: (id) => ipcRenderer.send('figures:select', String(id || '')),
+  create: (input) => ipcRenderer.invoke('figures:create', input),
+  update: (id, patch) => ipcRenderer.invoke('figures:update', id, patch),
+  // data: Uint8Array（页面里读取的文件内容），ext: gif / png / webp / jpg
+  setActionFile: (id, actionId, side, data, ext) =>
+    ipcRenderer.invoke('figures:set-action-file', id, actionId, side, data, ext),
+  clearActionFile: (id, actionId, side) => ipcRenderer.invoke('figures:clear-action-file', id, actionId, side),
+  setFoodIcon: (id, foodId, data, ext) => ipcRenderer.invoke('figures:set-food-icon', id, foodId, data, ext),
+  remove: (id) => ipcRenderer.invoke('figures:remove', id),
+  importZip: () => ipcRenderer.invoke('figures:import'),
+  exportZip: (id) => ipcRenderer.invoke('figures:export', id),
+  openFolder: (id) => ipcRenderer.send('figures:open-folder', id),
+  preview: (actionOrSlot) => ipcRenderer.send('figures:preview', String(actionOrSlot || '')),
+  getInventory: () => ipcRenderer.invoke('figures:inventory'),
+  onChanged: (cb) => {
+    const listener = () => cb();
+    ipcRenderer.on('figures:changed', listener);
+    return () => ipcRenderer.removeListener('figures:changed', listener);
+  },
   onSelectedChanged: (cb) => {
     const listener = (_event, id) => cb(String(id || ''));
-    ipcRenderer.on('pet-themes:selected-changed', listener);
-    return () => ipcRenderer.removeListener('pet-themes:selected-changed', listener);
+    ipcRenderer.on('figures:selected-changed', listener);
+    return () => ipcRenderer.removeListener('figures:selected-changed', listener);
   },
 });
 
