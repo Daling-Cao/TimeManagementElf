@@ -40,11 +40,11 @@
 **Files:**
 - Create: `frontend/electron/figure-slots.json`, `frontend/electron/figure-schema.cjs`
 - Create: `frontend/electron/__tests__/figure-schema.test.cjs`
-- Modify: `frontend/package.json` (script `"test": "node --test electron/__tests__/ tests/"`)
+- Modify: `frontend/package.json` (script `"test": "node --test electron/__tests__/"`; Task 8 appends `tests/`)
 
 **Interfaces:**
 - Produces: `figure-slots.json` = `{ groups: [{id,name}], slots: [{ id, group, name, hint, fallback: string[], awake: boolean }] }` with slot ids exactly: `walk run climb jumpstart jumpair jumpland sit fidget sleep teasewatch teasecrouch teasepaw pouncestart pounceair pounceland eatdone drag`. Fallbacks: `run→[walk]`, `climb→[walk]`, `fidget→[sit]`, `teasecrouch→[pouncestart,teasewatch]`, `teasepaw→[teasewatch,sit]`, `teasewatch→[sit]`, `eatdone→[sit]`; `awake:false` only for `sleep`. Hints copied from the old `pet-actions.json` (`lick`/`stretch` hints merged into `fidget`).
-- Produces: `figure-schema.cjs` exports `SCHEMA_VERSION = 1`, `TRIGGERS = ['pomodoro','task','sprint']`, `MOTIONS = ['none','breathe','bob','cheer','hop']`, `cleanFigure(raw: object, opts: { files?: Set<string> }): Figure` (throws `Error` with a Chinese message when `schemaVersion` unsupported or `id` invalid), `actionRefs(fig: Figure, actionId: string): string[]` (human-readable places that reference it, used by the delete warning).
+- Produces: `figure-schema.cjs` exports `SCHEMA_VERSION = 1`, `TRIGGERS = ['pomodoro','task','sprint']`, `MOTIONS = ['none','breathe','bob','cheer','hop']`, `cleanFigure(raw: object, opts: { files?: Set<string> }): Figure` (throws `Error` with a Chinese message when `schemaVersion` unsupported or `id` invalid).
 - `Figure` shape = spec §6.2 exactly (`behavior.*` arrays of action ids; `celebrate: {actions, seconds}`; `random[]: {actions,minMinutes,maxMinutes,seconds}`; `schedule[]: {from,to,actions}`; `foods[]: {id,name,unit,icon?,emoji,servingsPerUnit,earnedBy:[{trigger,amount}],eat,eatSeconds,done,toastEat,toastEmpty,builtinArt?:'treat'|'kibble'}`).
 
 - [ ] **Step 1: Write failing tests** in `figure-schema.test.cjs` (`node:test` + `node:assert/strict`):
@@ -53,7 +53,6 @@
   - `clamps numbers`: `size: 9999` → `400`; `size:'x'` → `190`; food `servingsPerUnit: 0` → `1`; `eatSeconds: 999` → `30`.
   - `rejects bad id and schema`: `id:'../x'` throws; `schemaVersion: 2` throws.
   - `drops unknown trigger and slot`: `earnedBy:[{trigger:'lottery',amount:1}]` → `[]`; `slots.fly` removed.
-  - `actionRefs lists slot/behavior/food uses`: returns e.g. `['情境：走路', '行为：闲置', '食物：披萨 · 吃']` (exact strings asserted).
 - [ ] **Step 2:** `cd frontend && npm test` → FAIL (module missing).
 - [ ] **Step 3:** Implement `figure-schema.cjs` and `figure-slots.json`. Reuse `clampNumber/cleanText/TIME_RE` from `pet-themes.cjs` (copy; that file is deleted in Task 11). Limits: ≤ 200 actions, ≤ 20 foods, ≤ 10 rules per list, `amount` 1–20, `eatSeconds` 1–30, `celebrate.seconds`/`random.seconds` 1–60.
 - [ ] **Step 4:** `npm test` → PASS.
@@ -162,6 +161,8 @@
 
 **Files:**
 - Modify: `frontend/electron/main.cjs`, `frontend/electron/preload.cjs`, `frontend/src/pet/petAPI.d.ts`
+- Create: `frontend/src/pet/figure.ts` containing **types only** for now (`Figure`, `FigureInfo`, `Inventory`, `RewardTrigger`, `Motion`); Task 8 adds functions.
+- Keep the old `petThemesAPI` / `awardFood` / `reportThemes` declarations in `petAPI.d.ts` as optional, marked `/** @deprecated removed in Task 11 */`, so the renderer still compiles until Tasks 8–10 stop using them. The pet page is expected to be broken at runtime between Task 7 and Task 8.
 
 **Interfaces:**
 - Consumes: Tasks 3, 5, 6.
@@ -172,7 +173,7 @@
 - Menus (copy exact): submenu `角色` (radio per figure, then `📦 导入角色包…`, `📂 打开角色文件夹`, `🎨 编辑角色…` → `openPage('/figures')`); feed submenu label `texts.feedMenu`, items `` `${emoji} 喂${name}（剩 ${servings} 次）` ``, then disabled lines `` `${triggerLabel} → ${name} ×${amount}` `` with `triggerLabel` = `番茄钟倒计时走完并写下工作记录` / `完成一个任务` / `结束一个 Sprint`; hide item `` `🙈 隐藏${noun}` `` / `` `🐱 显示${noun}` ``; tease item `texts.teaseMenu`; `预览动作` lists figure actions then slots. Same in tray. Toasts on install: `` `已安装角色 ${name} ${version}` ``; on error the error message.
 - [ ] **Step 1:** Implement; remove `pet-themes.cjs`, `cat-food.cjs`, `pet-actions.json` requires.
 - [ ] **Step 2:** `npm run build && npm run lint` → both pass.
-- [ ] **Step 3:** Copy a zip built from the Task 2 test helper into `<dataRoot>/figures/inbox/` while `npm run electron:build` runs → toast `已安装角色 …`, figure appears in `角色` menu, zip removed. Check `main.log` for no errors.
+- [ ] **Step 3:** Copy a zip built from the Task 2 test helper into `<dataRoot>/figures/inbox/` while `npm run electron:build` runs → figure appears in the `角色` menu and the zip is removed; the install toast and pet visuals are checked in Task 8 (the pet renderer is still old here). Check the log for errors from `figures` / `figure-food`.
 - [ ] **Step 4: Commit** `feat(figures): main process, bridge and menus`.
 
 ### Task 8: Pet renderer resolves slots to figure actions
@@ -181,7 +182,8 @@
 - Create: `frontend/src/pet/figure.ts`, `frontend/tests/figure.test.ts`
 - Modify: `frontend/src/pet/DesktopPet.tsx`, `frontend/src/pet/PetView.tsx`, `frontend/src/pet/pet.css` (food icon overlay), `frontend/electron/pet-roam.cjs` (`pickFidget` returns `sit|fidget|sleep`: old `lick`+`stretch` probabilities merged into `fidget`)
 - Create: `frontend/src/pet/scale.ts` (move `loadPetScale` / `savePetScale` / `DEFAULT_PET_SCALE` unchanged from `theme.ts`; `localStorage['pet-scale']` keeps working)
-- Delete: `frontend/src/pet/theme.ts`, `frontend/src/pet/themes.json`, `frontend/src/pet/PixelCat.tsx`
+- Delete: `frontend/src/pet/PixelCat.tsx` (`theme.ts` / `themes.json` are deleted in Task 10, because `PetThemesPage` and `PetBehaviorEditor` still import them)
+- Modify: `frontend/package.json` test script → `node --test electron/__tests__/ tests/`
 
 **Interfaces:**
 - Consumes: `FigureInfo`, `Figure` types (declared in `src/pet/figure.ts`, re-used by `petAPI.d.ts`), `figure-slots.json` passed in as data.
@@ -192,8 +194,9 @@
   - `ambientAction(fig, ctx: { focus, paused, onBreak, now: Date }, rand?): string` — behavior lists incl. `schedule`; defaults to first action when a list is empty.
   - `awakeFallback(fig, registry, rand?)` — first hit of `sit`, `fidget`, `teasewatch`, else `null` (caller then uses `play` + CSS like today).
   - `actionSize(fig, id): number`, `maxFigureSize(fig): number`, `actionMotion(fig, id): Motion`.
+  - `actionRefs(fig, actionId, registry): string[]` — human-readable places referencing the action, format `情境：<slot name>`, `行为：闲置|专注|暂停|休息|庆祝|随机|时间段`, `食物：<food name> · 吃|吃完` (used by Task 10's delete warning).
 - `DesktopPet.tsx` keeps its current decision tree but calls `resolveSlot` for each situation and `food.eat`/`food.done` for eating; `showFood` becomes the food object (render `builtinArt` SVGs, else `icon` `<img>`, else `emoji`). Broken image → fall back to `cat` idle GIF.
-- [ ] **Step 1: Failing tests** (`tests/figure.test.ts`, `import … from '../src/pet/figure.ts'`): `resolveSlot uses fallback run→walk`; `resolveSlot returns null when chain empty`; `pickAction skips actions without files`; `actionSource mirrors single side`; `ambientAction uses schedule 22:00–07:00 at 23:30` and `wraps midnight at 06:59`; `awakeFallback never returns sleep`.
+- [ ] **Step 1: Failing tests** (`tests/figure.test.ts`, `import … from '../src/pet/figure.ts'`): `resolveSlot uses fallback run→walk`; `resolveSlot returns null when chain empty`; `pickAction skips actions without files`; `actionSource mirrors single side`; `ambientAction uses schedule 22:00–07:00 at 23:30` and `wraps midnight at 06:59`; `awakeFallback never returns sleep`; `actionRefs lists slot/behavior/food uses` → for an action used in `slots.walk`, `behavior.idle` and food 披萨 `eat`: `['情境：走路', '行为：闲置', '食物：披萨 · 吃']`.
 - [ ] **Step 2:** `npm test` → FAIL. **Step 3:** implement and switch the renderer. **Step 4:** `npm test && npm run build && npm run lint` → pass.
 - [ ] **Step 5:** `npm run electron:build`: built-in cat looks as before (idle breathes, focus bobs, walking waddles); switch to migrated 小白猫 → walk/run/climb/jump/sit/sleep GIFs play; feed 猫条 shows the 🐟 bowl.
 - [ ] **Step 6: Commit** `feat(figures): pet renders figure actions`.
@@ -218,7 +221,8 @@
 - Delete: `frontend/src/pages/PetThemesPage.tsx`
 
 **Interfaces:**
-- Consumes: `window.figuresAPI` (Task 7), `figure-slots.json`, `actionRefs` copy text format from Task 1 (re-implemented in `figure.ts` as `actionRefs(fig, id, registry): string[]`, same strings).
+- Consumes: `window.figuresAPI` (Task 7), `figure-slots.json`, `actionRefs` (Task 8).
+- Delete also: `frontend/src/pet/theme.ts`, `frontend/src/pet/themes.json` (move anything still needed into `figure.ts` / `scale.ts`).
 - Sections in order: 基本信息 / 动作 / 情境 / 行为 / 食物 / 文字 / 导出·打开文件夹·删除. Built-in figure: all inputs disabled, banner `内置角色是只读的` + button `复制一份来改`. Deleting an action shows `dialogAPI.confirm` listing `actionRefs`. Uploads read the file as `Uint8Array` and send ext from the file name. Food editor shows current inventory from `getInventory()` for the selected figure if it is active.
 - [ ] **Step 1:** Build the page; every change goes through `figuresAPI.update` / `set*`; reload on `onChanged`.
 - [ ] **Step 2:** `npm run build && npm run lint` pass.
