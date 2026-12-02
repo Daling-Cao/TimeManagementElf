@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { createTask, readTasks, writeTasks, type PlanTask } from '../core/dailyPlan';
 import { openDailyPlanner } from '../core/dailyPlan';
 import { openTaskSearch } from '../core/taskSearch';
-import { awardKibbleForTask } from '../core/catFood';
+import { rewardForTask } from '../core/figureRewards';
 import {
   addDays,
   formatDueLabel,
@@ -195,7 +195,7 @@ const CalendarPage: React.FC = () => {
       update(task.id, { status: 'pending', completedAt: undefined });
     } else {
       update(task.id, { status: 'completed', completedAt: new Date().toISOString() });
-      awardKibbleForTask(task.id);
+      rewardForTask(task.id);
     }
   };
 

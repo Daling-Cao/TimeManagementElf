@@ -6,7 +6,7 @@ import { alertDialog, confirmDialog } from '../core/services/dialogs';
 import { BREAK_MINUTES, useBreakStore } from '../core/store/breakStore';
 import { openDailyPlanner } from '../core/dailyPlan';
 import { openTaskSearch } from '../core/taskSearch';
-import { awardKibbleForTask, awardTreatForSession } from '../core/catFood';
+import { rewardForTask, rewardForSession } from '../core/figureRewards';
 
 import UiThemeSwitcher from '../components/UiThemeSwitcher';
 import { useUiTheme } from '../core/uiTheme';
@@ -147,7 +147,7 @@ const SimpleTomatoPage: React.FC = () => {
       sessions.push(session);
       localStorage.setItem('tomatoSessions', JSON.stringify(sessions));
       // 完整倒计时走完 + 工作记录已写入 → 奖励一根猫条
-      if (completed) awardTreatForSession(sessionId);
+      if (completed) rewardForSession(sessionId);
 
       if (task) {
         const tasks = readStoredList<Task>('tasks');
@@ -197,7 +197,7 @@ const SimpleTomatoPage: React.FC = () => {
           tasks[taskIndex].completedAt = new Date().toISOString();
           localStorage.setItem('tasks', JSON.stringify(tasks));
           // 完成一个任务 → 奖励一小包猫粮（够吃两次）
-          awardKibbleForTask(taskToSave.id);
+          rewardForTask(taskToSave.id);
         }
       } catch (err) {
         console.error('更新任务状态失败:', err);

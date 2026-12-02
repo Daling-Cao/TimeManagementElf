@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { formatMinutes, isAiConfigured } from '../core/ai';
 import { confirmDialog } from '../core/services/dialogs';
+import { rewardForSprint } from '../core/figureRewards';
 import {
   currentSprintNote,
   currentSprintStats,
@@ -48,6 +49,7 @@ const SprintPanel: React.FC<Props> = ({ task, onUpdate }) => {
   const startNewSprint = () => {
     const tip = note ? '' : '\n当前 Sprint 还没有生成 Sprint Note，开始新 Sprint 后就只能看到它的工作记录了。';
     if (!confirmDialog(`开始 Sprint ${sprintNumber(task) + 1}？Sprint 计时会归零，总计时继续累加。${tip}`)) return;
+    rewardForSprint(task.id, task.sprintStartedAt ?? null, stats.totalMinutes);
     onUpdate(newSprintPatch(task));
   };
 

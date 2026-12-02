@@ -10,7 +10,7 @@ import { currentSprintStats, sprintNumber, type SprintNote, type SprintTask } fr
 import type { TaskAiSummary } from '../core/ai';
 import { openDailyPlanner } from '../core/dailyPlan';
 import { openTaskSearch } from '../core/taskSearch';
-import { awardKibbleForTask } from '../core/catFood';
+import { rewardForTask } from '../core/figureRewards';
 import DueDatePicker from '../components/DueDatePicker';
 import CalendarSelect from '../components/CalendarSelect';
 import { DEFAULT_CALENDAR_ID } from '../core/calendars';
@@ -390,7 +390,7 @@ const SimpleTasksPage: React.FC = () => {
   const updateTaskStatus = (id: string, status: Task['status']) => {
     // 任务从未完成变为已完成 → 奖励一小包猫粮（同一任务只奖励一次）
     if (status === 'completed' && tasks.some((t) => t.id === id && t.status !== 'completed')) {
-      awardKibbleForTask(id);
+      rewardForTask(id);
     }
     setTasks(tasks.map(task => {
       if (task.id === id) {
