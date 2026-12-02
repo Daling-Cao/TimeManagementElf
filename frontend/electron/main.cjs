@@ -549,7 +549,7 @@ function toggleTease() {
     return;
   }
   if (petFocusActive) {
-    petToast('专注中，先不逗猫啦 🍅');
+    petToast(`专注中，先不逗${figureNoun()}啦 🍅`);
     return;
   }
   roam.startTease();
@@ -905,7 +905,7 @@ function showPetMenu() {
       label: figureInfo ? figureInfo.figure.texts.teaseMenu : '🦋 逗猫模式',
       submenu: [
         {
-          label: roam.isTeasing() ? '结束逗猫（Ctrl+Alt+T）' : '开始逗猫（Ctrl+Alt+T）',
+          label: `${roam.isTeasing() ? '结束' : '开始'}逗${noun}（Ctrl+Alt+T）`,
           click: toggleTease,
         },
         { type: 'separator' },

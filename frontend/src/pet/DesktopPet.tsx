@@ -378,7 +378,7 @@ const DesktopPet = () => {
           setHeartsKey((k) => k + 1);
           setSatisfied({ action: pickAction(live.current.fig, eaten.done) });
           satisfiedTimer.current = window.setTimeout(() => setSatisfied(null), SATISFIED_SECONDS * 1000);
-          showToast('喵~ 好满足 ❤', 2.4);
+          showToast(`${live.current.fig.texts.noun}吃饱啦 ❤`, 2.4);
         }, eaten.eatSeconds * 1000);
       } else if (data.type === 'focus') {
         setActivity((prev) => ({
@@ -632,7 +632,7 @@ const DesktopPet = () => {
     : isCelebrating
       ? '完成啦! 🎉'
       : transient
-        ? '喵~ 🐾'
+        ? `${fig.texts.noun}玩得正开心 🐾`
         : teasing
           ? '来玩呀~ 🦋'
           : activity.onBreak

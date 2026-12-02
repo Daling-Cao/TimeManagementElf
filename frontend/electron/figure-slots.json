@@ -29,6 +29,6 @@
 
     { "id": "eatdone", "group": "feed", "name": "吃完满足", "hint": "吃完舔嘴、冒爱心，约 2.5 秒", "fallback": ["sit"], "awake": true },
 
-    { "id": "drag", "group": "other", "name": "被拎起来", "hint": "用鼠标拖着小猫时", "fallback": [], "awake": true }
+    { "id": "drag", "group": "other", "name": "被拎起来", "hint": "用鼠标拖着角色时", "fallback": [], "awake": true }
   ]
 }
