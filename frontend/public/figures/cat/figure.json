@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "id": "cat",
+  "name": "像素橘猫",
+  "version": "1.0.0",
+  "author": "",
+  "description": "",
+  "pixelated": true,
+  "size": 190,
+  "texts": { "noun": "小猫", "feedMenu": "🍖 喂猫", "teaseMenu": "🦋 逗猫模式" },
+  "actions": {
+    "idle": { "name": "闲置", "files": { "l": "idle.gif" }, "motion": "breathe" },
+    "focus": { "name": "专注", "files": { "l": "focus.gif" }, "motion": "bob" },
+    "celebrate": { "name": "庆祝", "files": { "l": "celebrate.gif" }, "motion": "cheer" },
+    "play": { "name": "调皮", "files": { "l": "play.gif" }, "motion": "hop" }
+  },
+  "slots": {},
+  "behavior": {
+    "idle": ["idle"],
+    "focus": ["focus"],
+    "paused": [],
+    "break": [],
+    "celebrate": { "actions": ["celebrate"], "seconds": 6 },
+    "random": [{ "actions": ["play"], "minMinutes": 30, "maxMinutes": 45, "seconds": 6 }],
+    "schedule": []
+  },
+  "foods": [
+    {
+      "id": "treat", "name": "猫条", "unit": "根", "emoji": "🐟", "servingsPerUnit": 1,
+      "earnedBy": [{ "trigger": "pomodoro", "amount": 1 }],
+      "eat": [], "eatSeconds": 5, "done": [],
+      "toastEat": "吧唧吧唧~ 好吃! 🐟",
+      "toastEmpty": "没有猫条啦，写完番茄钟工作记录就有 🐟",
+      "builtinArt": "treat"
+    },
+    {
+      "id": "kibble", "name": "猫粮", "unit": "包", "emoji": "🥣", "servingsPerUnit": 2,
+      "earnedBy": [{ "trigger": "task", "amount": 1 }],
+      "eat": [], "eatSeconds": 5, "done": [],
+      "toastEat": "嘎吱嘎吱~ 🥣",
+      "toastEmpty": "没有猫粮啦，完成一个任务就有 🥣",
+      "builtinArt": "kibble"
+    }
+  ]
+}

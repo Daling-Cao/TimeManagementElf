@@ -1,7 +1,6 @@
-// Dev tool: turn the built-in pixel frames (src/pet/sprites.json) into a set of
-// looping, transparent animated GIFs — one per state — so we ship a working
-// example "GIF theme" and a template for user-made themes.
-//
+// Dev tool: turn the built-in pixel frames (src/pet/sprites.json) into
+// looping, transparent animated GIFs — one per state — written to public/figures/cat/,
+// the built-in cat figure package (also a template for user-made figures).
 //   npm run themes:gif
 //
 import gifenc from 'gifenc';
@@ -14,7 +13,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const sprites = JSON.parse(
   readFileSync(join(here, '..', 'src', 'pet', 'sprites.json'), 'utf8'),
 );
-const outDir = join(here, '..', 'public', 'themes', 'pixel-gif');
+const outDir = join(here, '..', 'public', 'figures', 'cat');
 mkdirSync(outDir, { recursive: true });
 
 const SIZE = sprites.size || 16;
