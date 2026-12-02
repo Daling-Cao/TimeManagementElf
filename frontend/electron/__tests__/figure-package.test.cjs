@@ -96,3 +96,44 @@ test('isImage checks magic bytes', () => {
   assert.equal(isImage(webp, 'webp'), true);
   assert.equal(isImage(webp, 'png'), false);
 });
+
+const ver = (p) => JSON.parse(fs.readFileSync(p, 'utf8')).version;
+const noTmp = (root) => fs.readdirSync(root).filter((n) => n.startsWith('.tmp-'));
+
+test('failure while writing temp files leaves nothing behind', () => {
+  const root = tmpRoot();
+  const pkg = readPackage(zip({}));
+  pkg.files.set('no/such-dir.gif', GIF); // writeFileSync fails (missing directory)
+  assert.throws(() => writeFigureDir(root, pkg, { reservedIds: reserved }));
+  assert.deepEqual(fs.readdirSync(root), []);
+});
+
+test('failure while writing keeps the previous version untouched', () => {
+  const root = tmpRoot();
+  writeFigureDir(root, readPackage(zip({}, fig({ version: '1.0.0' }))), { reservedIds: reserved });
+  const pkg = readPackage(zip({}, fig({ version: '2.0.0' })));
+  pkg.files.set('no/such-dir.gif', GIF);
+  assert.throws(() => writeFigureDir(root, pkg, { reservedIds: reserved }));
+  assert.equal(ver(path.join(root, 'demo', 'figure.json')), '1.0.0');
+  assert.deepEqual(noTmp(root), []);
+  assert.equal(fs.existsSync(path.join(root, '.backup')), false);
+});
+
+test('failed final rename restores the previous version and removes temp', (t) => {
+  const root = tmpRoot();
+  writeFigureDir(root, readPackage(zip({}, fig({ version: '1.0.0' }))), { reservedIds: reserved });
+  const pkg = readPackage(zip({}, fig({ version: '2.0.0' })));
+  const real = fs.renameSync;
+  let calls = 0;
+  t.mock.method(fs, 'renameSync', (a, b) => {
+    calls++;
+    if (calls === 2) throw new Error('boom'); // temp -> final
+    return real(a, b);
+  });
+  assert.throws(() => writeFigureDir(root, pkg, { reservedIds: reserved }), /boom/);
+  t.mock.restoreAll();
+  assert.equal(ver(path.join(root, 'demo', 'figure.json')), '1.0.0');
+  assert.ok(fs.existsSync(path.join(root, 'demo', 'walk.gif')));
+  assert.deepEqual(noTmp(root), []);
+  assert.equal(fs.existsSync(path.join(root, '.backup', 'demo')), false);
+});
