@@ -293,3 +293,40 @@ export function actionRefs(fig: Figure, actionId: string, registry: SlotRegistry
   }
   return refs;
 }
+
+// ---------- 设置页（#/figures）用到的数据 ----------
+
+export const MIN_FIGURE_SIZE = 60;
+export const MAX_FIGURE_SIZE = 400;
+
+/** CSS 动效的中文名（顺序 = 下拉框顺序）。 */
+export const MOTION_LABELS: Record<Motion, string> = {
+  none: '不加动效',
+  breathe: '呼吸起伏',
+  bob: '上下轻摆',
+  cheer: '左右欢呼',
+  hop: '蹦跳',
+};
+
+/** 奖励时机的中文说明（和主进程 main.cjs 的 TRIGGER_LABELS 一致）。 */
+export const TRIGGER_LABELS: Record<RewardTrigger, string> = {
+  pomodoro: '番茄钟倒计时走完并写下工作记录',
+  task: '完成一个任务',
+  sprint: '结束一个 Sprint',
+};
+
+const ITEM_ID_RE = /^[A-Za-z0-9_-]{1,32}$/;
+
+/**
+ * 新动作 / 新食物的 id（[A-Za-z0-9_-]{1,32}）：名字本身合法就用名字，否则用 prefix 加序号；
+ * 不和 taken 里的重复。
+ */
+export function newItemId(name: string, prefix: string, taken: Iterable<string>): string {
+  const used = new Set(taken);
+  const slug = name.trim().replace(/\s+/g, '-');
+  if (ITEM_ID_RE.test(slug) && !used.has(slug) && !['__proto__', 'constructor', 'prototype'].includes(slug)) return slug;
+  for (let n = 1; ; n++) {
+    const id = `${prefix}${n}`;
+    if (!used.has(id)) return id;
+  }
+}

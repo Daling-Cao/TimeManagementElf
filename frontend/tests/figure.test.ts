@@ -11,6 +11,7 @@ import {
   ambientAction,
   awakeFallback,
   maxFigureSize,
+  newItemId,
   pickAction,
   resolveSlot,
 } from '../src/pet/figure.ts';
@@ -236,4 +237,13 @@ test('actionRefs covers every behavior list', () => {
     '行为：随机',
     '行为：时间段',
   ]);
+});
+
+test('newItemId uses a valid name, else prefix + number, never a taken id', () => {
+  assert.equal(newItemId('eatPizza', 'action', []), 'eatPizza');
+  assert.equal(newItemId('eat pizza', 'action', []), 'eat-pizza');
+  assert.equal(newItemId('吃披萨', 'action', ['action1']), 'action2');
+  assert.equal(newItemId('idle', 'action', ['idle']), 'action1');
+  assert.equal(newItemId('__proto__', 'food', []), 'food1');
+  assert.equal(newItemId('x'.repeat(40), 'food', []), 'food1');
 });

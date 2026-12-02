@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import type { PetBehavior, PetStateId } from '../pet/petAPI';
+import type { Figure, FigureBehavior } from '../pet/figure';
+import { ActionPicker } from './figures/fields';
+import { toggleId } from './figures/ui';
 
 interface Props {
-  behavior: PetBehavior;
-  states: { id: PetStateId; name: string }[];
-  busy: boolean;
-  onSave: (behavior: PetBehavior) => void;
+  /** 当前角色（动作列表从这里来） */
+  figure: Figure;
+  behavior: FigureBehavior;
+  onSave: (behavior: FigureBehavior) => void;
 }
 
 const row: React.CSSProperties = {
@@ -21,6 +23,8 @@ const input: React.CSSProperties = {
   padding: '5px 8px',
   border: '1px solid var(--tm-border-strong)',
   borderRadius: 'var(--tm-r-md)',
+  backgroundColor: 'var(--tm-input-bg)',
+  color: 'var(--tm-text)',
   fontSize: '13px',
 };
 const smallButton: React.CSSProperties = {
@@ -45,59 +49,50 @@ function toNumber(value: string, fallback: number): number {
   return Number.isFinite(n) && n > 0 ? Math.round(n) : fallback;
 }
 
-/** 编辑「什么时候显示哪个状态」。改完点保存才写入。 */
-const PetBehaviorEditor: React.FC<Props> = ({ behavior, states, busy, onSave }) => {
-  const [draft, setDraft] = useState<PetBehavior>(behavior);
+/**
+ * 编辑「什么时候播哪个动作」：每一项都可以选多个动作，播放时随机挑一个。改完点保存才写入。
+ * 随机 / 时间段规则一个动作都没选时，保存后会被去掉。
+ */
+const PetBehaviorEditor: React.FC<Props> = ({ figure, behavior, onSave }) => {
+  const [draft, setDraft] = useState<FigureBehavior>(behavior);
   const dirty = JSON.stringify(draft) !== JSON.stringify(behavior);
 
-  const set = (patch: Partial<PetBehavior>) => setDraft((d) => ({ ...d, ...patch }));
+  const set = (patch: Partial<FigureBehavior>) => setDraft((d) => ({ ...d, ...patch }));
 
-  const stateSelect = (
-    value: PetStateId,
-    onChange: (id: PetStateId) => void,
-    emptyLabel?: string,
-  ) => (
-    <select value={value} onChange={(e) => onChange(e.target.value)} style={input}>
-      {emptyLabel !== undefined && <option value="">{emptyLabel}</option>}
-      {states.map((s) => (
-        <option key={s.id} value={s.id}>
-          {s.name}
-        </option>
-      ))}
-    </select>
+  const picker = (value: string[], onChange: (ids: string[]) => void, emptyLabel?: string) => (
+    <ActionPicker figure={figure} value={value} emptyLabel={emptyLabel} onToggle={(id) => onChange(toggleId(value, id))} />
   );
 
-  const firstOther = states.find((s) => s.id !== 'idle')?.id ?? 'idle';
+  const firstOther = Object.keys(figure.actions).find((id) => !behavior.idle.includes(id)) ?? Object.keys(figure.actions)[0];
+  const starter = firstOther ? [firstOther] : [];
 
   return (
     <div>
       <div style={sectionTitle}>基本</div>
       <div style={row}>
         <span style={{ width: '120px' }}>闲置时</span>
-        {stateSelect(draft.idle, (idle) => set({ idle }))}
+        {picker(draft.idle, (idle) => set({ idle }), '没选时用第一个动作')}
       </div>
       <div style={row}>
         <span style={{ width: '120px' }}>番茄钟进行中</span>
-        {stateSelect(draft.focus, (focus) => set({ focus }))}
+        {picker(draft.focus, (focus) => set({ focus }), '没选时和闲置一样')}
       </div>
       <div style={row}>
         <span style={{ width: '120px' }}>番茄钟暂停时</span>
-        {stateSelect(draft.paused, (paused) => set({ paused }), '和进行中一样')}
+        {picker(draft.paused, (paused) => set({ paused }), '没选时和进行中一样')}
       </div>
       <div style={row}>
         <span style={{ width: '120px' }}>休息时</span>
-        {stateSelect(draft.break, (value) => set({ break: value }), '和闲置一样')}
+        {picker(draft.break, (value) => set({ break: value }), '没选时和闲置一样')}
       </div>
       <div style={row}>
         <span style={{ width: '120px' }}>完成一个番茄后</span>
-        {stateSelect(draft.celebrate.state, (state) =>
-          set({ celebrate: { ...draft.celebrate, state } }),
-        )}
+        {picker(draft.celebrate.actions, (actions) => set({ celebrate: { ...draft.celebrate, actions } }), '没选时用闲置动作')}
         播放
         <input
           type="number"
           min={1}
-          max={600}
+          max={60}
           value={draft.celebrate.seconds}
           onChange={(e) =>
             set({
@@ -113,8 +108,9 @@ const PetBehaviorEditor: React.FC<Props> = ({ behavior, states, busy, onSave }) 
       <div style={hint}>不在专注、休息时，每隔一段随机时间播放一次，播完回到闲置。</div>
       {draft.random.map((rule, i) => (
         <div key={i} style={row}>
-          {stateSelect(rule.state, (state) =>
-            set({ random: draft.random.map((r, j) => (j === i ? { ...r, state } : r)) }),
+          {picker(rule.actions, (actions) =>
+            set({ random: draft.random.map((r, j) => (j === i ? { ...r, actions } : r)) }),
+            '一个都没选时保存后会去掉这条',
           )}
           每隔
           <input
@@ -150,7 +146,7 @@ const PetBehaviorEditor: React.FC<Props> = ({ behavior, states, busy, onSave }) 
           <input
             type="number"
             min={1}
-            max={600}
+            max={60}
             value={rule.seconds}
             onChange={(e) =>
               set({
@@ -177,7 +173,7 @@ const PetBehaviorEditor: React.FC<Props> = ({ behavior, states, busy, onSave }) 
             set({
               random: [
                 ...draft.random,
-                { state: firstOther, minMinutes: 30, maxMinutes: 45, seconds: 6 },
+                { actions: starter, minMinutes: 30, maxMinutes: 45, seconds: 6 },
               ],
             })
           }
@@ -186,7 +182,7 @@ const PetBehaviorEditor: React.FC<Props> = ({ behavior, states, busy, onSave }) 
         </button>
       )}
 
-      <div style={sectionTitle}>按时间段替换闲置状态</div>
+      <div style={sectionTitle}>按时间段替换闲置动作</div>
       <div style={hint}>例如 22:00–07:00 显示「睡觉」。结束时间早于开始时间表示跨过午夜；多条重叠时用靠上的那条。</div>
       {draft.schedule.map((rule, i) => (
         <div key={i} style={row}>
@@ -216,8 +212,9 @@ const PetBehaviorEditor: React.FC<Props> = ({ behavior, states, busy, onSave }) 
             style={input}
           />
           显示
-          {stateSelect(rule.state, (state) =>
-            set({ schedule: draft.schedule.map((r, j) => (j === i ? { ...r, state } : r)) }),
+          {picker(rule.actions, (actions) =>
+            set({ schedule: draft.schedule.map((r, j) => (j === i ? { ...r, actions } : r)) }),
+            '一个都没选时保存后会去掉这条',
           )}
           <button
             style={smallButton}
@@ -232,7 +229,7 @@ const PetBehaviorEditor: React.FC<Props> = ({ behavior, states, busy, onSave }) 
           style={{ ...smallButton, marginTop: '4px' }}
           onClick={() =>
             set({
-              schedule: [...draft.schedule, { from: '22:00', to: '07:00', state: draft.idle }],
+              schedule: [...draft.schedule, { from: '22:00', to: '07:00', actions: [...draft.idle] }],
             })
           }
         >
@@ -242,7 +239,7 @@ const PetBehaviorEditor: React.FC<Props> = ({ behavior, states, busy, onSave }) 
 
       <div style={{ display: 'flex', gap: '8px', marginTop: '16px', alignItems: 'center' }}>
         <button
-          disabled={!dirty || busy}
+          disabled={!dirty}
           onClick={() => onSave(draft)}
           style={{
             padding: '6px 14px',
@@ -251,7 +248,7 @@ const PetBehaviorEditor: React.FC<Props> = ({ behavior, states, busy, onSave }) 
             fontSize: '13px',
             cursor: dirty ? 'pointer' : 'default',
             backgroundColor: dirty ? 'var(--tm-primary)' : 'var(--tm-border)',
-            color: dirty ? 'white' : 'var(--tm-faint)',
+            color: dirty ? 'var(--tm-on-color)' : 'var(--tm-faint)',
           }}
         >
           保存行为设置

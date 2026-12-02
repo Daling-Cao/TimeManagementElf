@@ -8,7 +8,7 @@ import SimpleTasksPage from './pages/SimpleTasksPage';
 import SimpleTomatoPage from './pages/SimpleTomatoPage';
 import StatisticsPage from './pages/StatisticsPage';
 import VtimePage from './pages/VtimePage';
-import PetThemesPage from './pages/PetThemesPage';
+import FiguresPage from './pages/FiguresPage';
 import CalendarPage from './pages/CalendarPage';
 import { useTomatoStore } from './core/store/tomatoStore';
 import { useBreakStore } from './core/store/breakStore';
@@ -108,7 +108,8 @@ function AppRoutes() {
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/statistics" element={<StatisticsPage />} />
         <Route path="/vtime" element={<VtimePage />} />
-        <Route path="/pet-themes" element={<PetThemesPage />} />
+        <Route path="/figures" element={<FiguresPage />} />
+        <Route path="/pet-themes" element={<Navigate to="/figures" replace />} />
         <Route path="*" element={<Navigate to="/tasks" replace />} />
       </Routes>
     </PageErrorBoundary>
