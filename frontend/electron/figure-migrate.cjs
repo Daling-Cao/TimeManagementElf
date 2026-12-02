@@ -1,0 +1,196 @@
+'use strict';
+// 旧「自定义主题」(userData/pet-themes/custom-*) → 角色包 (figures/<id>/) 的一次性迁移。
+// 旧数据不删除：全部成功后把 oldRoot 重命名为 oldRoot + '.migrated'。
+const fs = require('node:fs');
+const path = require('node:path');
+const { cleanFigure, SLOT_IDS, MOTIONS } = require('./figure-schema.cjs');
+const ACTION_LIB = require('./pet-actions.json').actions;
+
+const STANDARD = ['idle', 'focus', 'celebrate', 'play'];
+const ACT_RE = /^act-([a-z]{2,16})-([lr])$/;
+const FOOD_EAT = { eattreat: 'treat', eatkibble: 'kibble' };
+
+function legacyThemeToFigureId(themeId) {
+  const id = String(themeId || '');
+  return id.startsWith('custom-') ? id : 'cat';
+}
+
+function readJson(file) {
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
+function pickSingle(state, actions) {
+  return typeof state === 'string' && state && Object.hasOwn(actions, state) ? [state] : [];
+}
+
+/** 旧主题 → 未清洗的 figure 对象 + 需要复制的文件 [{ from, name }]。 */
+function convert(theme, cat, themeDir, catDir) {
+  const files = theme.files || {};
+  const sizes = theme.sizes || {};
+  const motions = theme.motions || {};
+  const actions = {};
+  const copy = [];
+
+  const addFile = (name, from) => {
+    if (!copy.some((c) => c.name === name)) copy.push({ from, name });
+  };
+  const uploaded = (key) => {
+    const name = files[key];
+    if (typeof name !== 'string') return null;
+    return fs.existsSync(path.join(themeDir, name)) ? name : null;
+  };
+  const motionOf = (key, fallback) => (MOTIONS.includes(motions[key]) ? motions[key] : fallback);
+
+  // 标准状态：没上传的用猫包里的动画
+  for (const id of STANDARD) {
+    const base = cat.actions[id];
+    let name = uploaded(id);
+    if (name) addFile(name, path.join(themeDir, name));
+    else if (base && base.files.l) {
+      name = base.files.l;
+      addFile(name, path.join(catDir, name));
+    }
+    actions[id] = {
+      name: base ? base.name : id,
+      files: name ? { l: name } : {},
+      motion: motionOf(id, base ? base.motion : 'none'),
+    };
+    if (sizes[id] !== undefined) actions[id].size = sizes[id];
+  }
+
+  // 自定义状态：没上传的显示闲置动画
+  for (const s of Array.isArray(theme.customStates) ? theme.customStates : []) {
+    if (!s || typeof s.id !== 'string') continue;
+    const up = uploaded(s.id);
+    if (up) addFile(up, path.join(themeDir, up));
+    const name = up || actions.idle.files.l;
+    actions[s.id] = { name: s.name || s.id, files: name ? { l: name } : {}, motion: motionOf(s.id, 'none') };
+    if (sizes[s.id] !== undefined) actions[s.id].size = sizes[s.id];
+  }
+
+  // 动作库槽位 act-<x>-<l|r> → 动作 <x>（保留左 / 右）
+  const actIds = new Set();
+  for (const key of Object.keys(files)) {
+    const m = ACT_RE.exec(key);
+    const name = m && uploaded(key);
+    if (!name) continue;
+    const [, x, side] = m;
+    const lib = ACTION_LIB.find((a) => a.id === x);
+    if (!actions[x]) actions[x] = { name: lib ? lib.name : x, files: {}, motion: 'none' };
+    actIds.add(x);
+    actions[x].files[side] = name;
+    addFile(name, path.join(themeDir, name));
+    if (sizes[key] !== undefined && actions[x].size === undefined) actions[x].size = sizes[key];
+    if (actions[x].motion === 'none') actions[x].motion = motionOf(key, 'none');
+  }
+
+  // 槽位：同名；舔毛 / 伸懒腰合并进 fidget（两个动作各自保留）
+  const slots = {};
+  for (const x of actIds) {
+    if (x !== 'lick' && x !== 'stretch' && SLOT_IDS.includes(x)) slots[x] = [x];
+  }
+  const fidget = ['lick', 'stretch'].filter((x) => actIds.has(x));
+  if (fidget.length) slots.fidget = fidget;
+
+  // 食物：沿用猫包；旧的吃东西动作接到对应食物上
+  const foods = JSON.parse(JSON.stringify(cat.foods || []));
+  for (const [actId, foodId] of Object.entries(FOOD_EAT)) {
+    const food = foods.find((f) => f.id === foodId);
+    if (food && actIds.has(actId)) food.eat = [actId];
+  }
+  if (actIds.has('eatdone')) for (const f of foods) f.done = ['eatdone'];
+
+  const b = theme.behavior || {};
+  const cel = b.celebrate || {};
+  const behavior = {
+    idle: pickSingle(b.idle, actions),
+    focus: pickSingle(b.focus, actions),
+    paused: pickSingle(b.paused, actions),
+    break: pickSingle(b.break, actions),
+    celebrate: { actions: pickSingle(cel.state, actions), seconds: cel.seconds },
+    random: (Array.isArray(b.random) ? b.random : []).map((r) => ({
+      actions: pickSingle(r && r.state, actions),
+      minMinutes: r && r.minMinutes,
+      maxMinutes: r && r.maxMinutes,
+      seconds: r && r.seconds,
+    })),
+    schedule: (Array.isArray(b.schedule) ? b.schedule : []).map((r) => ({
+      from: r && r.from,
+      to: r && r.to,
+      actions: pickSingle(r && r.state, actions),
+    })),
+  };
+
+  const figure = {
+    schemaVersion: 1,
+    id: theme.id,
+    name: theme.name,
+    version: '1.0.0',
+    author: '',
+    description: '',
+    pixelated: theme.pixelated === true,
+    size: theme.size,
+    texts: cat.texts,
+    actions,
+    slots,
+    behavior,
+    foods,
+  };
+  return { figure, copy };
+}
+
+/** 迁移一个主题目录；目标已存在则跳过（返回 done:false）。 */
+function migrateOne(themeDir, figuresRoot, cat, catDir) {
+  const theme = readJson(path.join(themeDir, 'theme.json'));
+  if (typeof theme.id !== 'string') throw new Error('theme.json 缺少 id');
+  const target = path.join(figuresRoot, theme.id);
+  if (fs.existsSync(target)) return { id: theme.id, done: false };
+
+  const { figure, copy } = convert(theme, cat, themeDir, catDir);
+  const tmp = path.join(figuresRoot, `.migrating-${theme.id}`);
+  fs.rmSync(tmp, { recursive: true, force: true });
+  fs.mkdirSync(tmp, { recursive: true });
+  try {
+    const names = new Set();
+    for (const c of copy) {
+      fs.copyFileSync(c.from, path.join(tmp, c.name));
+      names.add(c.name);
+    }
+    const cleaned = cleanFigure(figure, { files: names });
+    fs.writeFileSync(path.join(tmp, 'figure.json'), JSON.stringify(cleaned, null, 2));
+    fs.renameSync(tmp, target);
+  } catch (e) {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    throw e;
+  }
+  return { id: theme.id, done: true };
+}
+
+function migrateThemes({ oldRoot, figuresRoot, catDir, log = console }) {
+  const migrated = [];
+  if (!oldRoot || !fs.existsSync(oldRoot)) return { migrated };
+  const cat = readJson(path.join(catDir, 'figure.json'));
+  fs.mkdirSync(figuresRoot, { recursive: true });
+  const warn = (msg) => (log.warn || log.log).call(log, `[figure-migrate] ${msg}`);
+  let allOk = true;
+  for (const entry of fs.readdirSync(oldRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !entry.name.startsWith('custom-')) continue;
+    try {
+      const r = migrateOne(path.join(oldRoot, entry.name), figuresRoot, cat, catDir);
+      if (r.done) migrated.push(r.id);
+    } catch (e) {
+      allOk = false;
+      warn(`${entry.name} 迁移失败：${e && e.message}`);
+    }
+  }
+  if (allOk) {
+    try {
+      fs.renameSync(oldRoot, `${oldRoot}.migrated`);
+    } catch (e) {
+      warn(`重命名旧目录失败：${e && e.message}`);
+    }
+  }
+  return { migrated };
+}
+
+module.exports = { migrateThemes, legacyThemeToFigureId };

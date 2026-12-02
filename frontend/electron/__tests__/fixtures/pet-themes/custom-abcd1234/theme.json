@@ -1,0 +1,63 @@
+{
+  "id": "custom-abcd1234",
+  "name": "小白猫",
+  "base": "pixel-gif",
+  "pixelated": true,
+  "size": 190,
+  "files": {
+    "idle": "idle-mwm6rf7i.gif",
+    "focus": "focus-mwm3igaj.gif",
+    "celebrate": "celebrate-mwm3m1xc.gif",
+    "play": "play-mwm3p9pp.gif",
+    "act-walk-l": "act-walk-l-mwnrbi0o.gif",
+    "act-walk-r": "act-walk-r-mwnrbka1.gif",
+    "act-run-l": "act-run-l-mwnrbn6q.gif",
+    "act-run-r": "act-run-r-mwnrbsn8.gif",
+    "act-climb-l": "act-climb-l-mwnrdtuv.gif",
+    "act-climb-r": "act-climb-r-mwnrdx22.gif",
+    "act-jumpstart-l": "act-jumpstart-l-mwp9t36t.gif",
+    "act-jumpair-l": "act-jumpair-l-mwp9vhu7.gif",
+    "act-sleep-l": "act-sleep-l-mwnsph4u.gif",
+    "s-3fe2jutkk": "s-3fe2jutkk-mwm3g8c7.gif",
+    "s-3fx399ppw": "s-3fx399ppw-mwm3fzr2.gif",
+    "s-3qgw24kxq": "s-3qgw24kxq-mwm3qkte.gif",
+    "act-jumpland-l": "act-jumpland-l-mwp9zkse.gif",
+    "act-sit-l": "act-sit-l-mx1sit01.gif"
+  },
+  "sizes": {},
+  "motions": {},
+  "customStates": [
+    {
+      "id": "s-3fe2jutkk",
+      "name": "向右走"
+    },
+    {
+      "id": "s-3fx399ppw",
+      "name": "向左走"
+    },
+    {
+      "id": "s-3qgw24kxq",
+      "name": "坐着"
+    }
+  ],
+  "behavior": {
+    "idle": "idle",
+    "focus": "focus",
+    "paused": "",
+    "break": "",
+    "celebrate": {
+      "state": "celebrate",
+      "seconds": 6
+    },
+    "random": [
+      {
+        "state": "play",
+        "minMinutes": 30,
+        "maxMinutes": 45,
+        "seconds": 6
+      }
+    ],
+    "schedule": []
+  },
+  "updatedAt": 1795520823027
+}
