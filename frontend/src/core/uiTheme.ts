@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * 主窗口界面主题（与桌宠动画主题 src/pet/theme.ts 无关）。
+ * 主窗口界面主题（与桌宠角色包 src/pet/figure.ts 无关）。
  * 主题只是 <html data-ui-theme="..."> 上的一组 --tm-* CSS 变量，定义在 src/styles/themes.css。
  */
 export const UI_THEMES = [

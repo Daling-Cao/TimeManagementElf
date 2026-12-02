@@ -4,7 +4,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { cleanFigure, SLOT_IDS, MOTIONS } = require('./figure-schema.cjs');
-const ACTION_LIB = require('./pet-actions.json').actions;
+// 旧动作库（pet-actions.json）里动作的显示名，仅迁移时给旧槽位起名用。
+const LEGACY_ACTION_NAMES = {
+  walk: '走路', run: '奔跑', climb: '爬墙 / 倒挂行走', jumpstart: '起跳', jumpair: '空中', jumpland: '落地',
+  sit: '坐下发呆', lick: '舔毛', stretch: '伸懒腰', sleep: '趴着睡觉', teasewatch: '盯着玩具',
+  teasecrouch: '准备扑', teasepaw: '坐着拨弄', pouncestart: '扑前蓄力', pounceair: '扑出去',
+  pounceland: '扑完落地', eattreat: '吃猫条', eatkibble: '吃猫粮', eatdone: '吃完满足', drag: '被拎起来',
+};
 
 const STANDARD = ['idle', 'focus', 'celebrate', 'play'];
 const ACT_RE = /^act-([a-z]{2,16})-([lr])$/;
@@ -75,8 +81,7 @@ function convert(theme, cat, themeDir, catDir) {
     const name = m && uploaded(key);
     if (!name) continue;
     const [, x, side] = m;
-    const lib = ACTION_LIB.find((a) => a.id === x);
-    if (!actions[x]) actions[x] = { name: lib ? lib.name : x, files: {}, motion: 'none' };
+    if (!actions[x]) actions[x] = { name: LEGACY_ACTION_NAMES[x] || x, files: {}, motion: 'none' };
     actIds.add(x);
     actions[x].files[side] = name;
     addFile(name, path.join(themeDir, name));

@@ -1,57 +1,5 @@
 import type { Figure, FigureInfo, Inventory, RewardGrant, RewardTrigger } from './figure';
 
-/** 四个内置状态（内置主题都有这四个动画）。 */
-export type PetVisualState = 'idle' | 'focus' | 'celebrate' | 'play';
-/** 内置状态，或用户新增的状态（'s-xxxx'）。 */
-export type PetStateId = string;
-/** 叠加在动画上的 CSS 动作。 */
-export type PetMotion = 'none' | 'breathe' | 'bob' | 'cheer' | 'hop';
-
-/** 什么时候显示哪个状态。 */
-export interface PetBehavior {
-  idle: PetStateId;
-  focus: PetStateId;
-  /** '' = 和专注一样 */
-  paused: PetStateId;
-  /** '' = 和闲置一样 */
-  break: PetStateId;
-  celebrate: { state: PetStateId; seconds: number };
-  /** 闲置时随机出现 */
-  random: { state: PetStateId; minMinutes: number; maxMinutes: number; seconds: number }[];
-  /** 闲置时按时间段（HH:mm，可跨午夜）替换闲置状态 */
-  schedule: { from: string; to: string; state: PetStateId }[];
-}
-
-export interface PetCustomState {
-  id: PetStateId;
-  name: string;
-}
-
-export interface PetThemeInfo {
-  id: string;
-  name: string;
-}
-
-/**
- * 猫条 / 猫粮库存（旧的 userData/cat-food.json）。
- * @deprecated removed in Task 11 — 现在是 Inventory（src/pet/figure.ts）
- */
-export interface FoodInventory {
-  /** 猫条（根） */
-  treats: number;
-  /** 猫粮还能喂几次（一小包 = 2 次） */
-  servings: number;
-  /** 猫粮折合包数（向上取整） */
-  packs: number;
-  fedTreats: number;
-  fedMeals: number;
-  treatsEarned: number;
-  packsEarned: number;
-}
-
-/** @deprecated removed in Task 11 */
-export type FoodKind = 'treat' | 'kibble';
-
 /** 自由活动引擎（主进程）发来的动作：贴着什么、朝哪、是否在走/跳。 */
 export interface PetMotionMessage {
   type: 'motion';
@@ -90,13 +38,7 @@ export type PetStateMessage =
   /** 「预览动作」：当前角色的动作 id，或情境 id */
   | { type: 'preview'; kind: 'action' | 'slot'; id: string }
   | { type: 'activity'; paused: boolean; onBreak: boolean }
-  | { type: 'scale'; scale: number }
-  /** @deprecated removed in Task 11 */
-  | { type: 'preview-action'; action: string }
-  /** @deprecated removed in Task 11 */
-  | { type: 'theme'; id: string }
-  /** @deprecated removed in Task 11 */
-  | { type: 'themes-changed' };
+  | { type: 'scale'; scale: number };
 
 export type FigureResult<T> = { ok: true; result: T } | { ok: false; error: string };
 
@@ -134,59 +76,6 @@ export interface FiguresAPI {
   onSelectedChanged: (cb: (id: string) => void) => () => void;
 }
 
-/** 用户自定义主题（主进程 userData/pet-themes 里保存）。 */
-export interface CustomPetTheme {
-  id: string;
-  name: string;
-  kind: 'custom';
-  /** 没有上传的状态沿用这个内置主题。 */
-  base: string;
-  pixelated: boolean;
-  /** 默认显示大小（px）。 */
-  size: number;
-  /** state -> 可直接加载的 URL（elf-theme://...）。 */
-  files: Record<PetStateId, string>;
-  /** state -> 单独的显示大小（覆盖 size）。 */
-  sizes: Record<PetStateId, number>;
-  motions: Record<PetStateId, PetMotion>;
-  customStates: PetCustomState[];
-  behavior: PetBehavior;
-  updatedAt: number;
-}
-
-export interface CustomPetThemePatch {
-  name?: string;
-  base?: string;
-  pixelated?: boolean;
-  size?: number;
-  sizes?: Record<PetStateId, number>;
-  motions?: Record<PetStateId, PetMotion>;
-  /** 不带 id 的项会新建状态；列表里没有的旧状态会被删除（连同文件）。 */
-  customStates?: { id?: string; name: string }[];
-  behavior?: PetBehavior;
-}
-
-/** @deprecated removed in Task 11 */
-export type PetThemeResult<T> = { ok: true; result: T } | { ok: false; error: string };
-
-/** @deprecated removed in Task 11 — 用 FiguresAPI */
-export interface PetThemesAPI {
-  list: () => Promise<CustomPetTheme[]>;
-  getSelected: () => Promise<string>;
-  create: (input: { name?: string; base?: string; pixelated?: boolean }) => Promise<PetThemeResult<CustomPetTheme>>;
-  update: (id: string, patch: CustomPetThemePatch) => Promise<PetThemeResult<CustomPetTheme>>;
-  setStateFile: (id: string, state: PetStateId, data: Uint8Array) => Promise<PetThemeResult<CustomPetTheme>>;
-  clearStateFile: (id: string, state: PetStateId) => Promise<PetThemeResult<CustomPetTheme>>;
-  remove: (id: string) => Promise<PetThemeResult<boolean>>;
-  /** 让桌面小猫切换到这个主题（并记住）。 */
-  select: (id: string) => void;
-  /** 让桌面小猫立刻播放某个状态。 */
-  preview: (state: PetStateId) => void;
-  openFolder: () => void;
-  /** (main window) 小猫当前主题变了（包括右键菜单切换）；返回取消订阅函数。 */
-  onSelectedChanged: (cb: (id: string) => void) => () => void;
-}
-
 export interface PetAPI {
   /** Toggle the main app window (show/hide). */
   toggleMain: () => void;
@@ -216,15 +105,6 @@ export interface PetAPI {
   reportLegacyTheme: (themeId: string) => void;
   /** (pet window) 上报整体缩放（1 = 100%），用于右键菜单「大小」的勾选。 */
   reportScale: (scale: number) => void;
-  /** @deprecated removed in Task 11 — 用 award(trigger, key) */
-  awardFood?: (kind: FoodKind, key: string) => void;
-  /** @deprecated removed in Task 11 — 主进程不再接收 */
-  reportThemes?: (payload: {
-    themes: PetThemeInfo[];
-    selectedId: string;
-    scale?: number;
-    states: { id: PetStateId; name: string }[];
-  }) => void;
   /** (pet window) Subscribe to state messages; returns an unsubscribe fn. */
   onState: (cb: (data: PetStateMessage) => void) => () => void;
 }
@@ -349,8 +229,6 @@ declare global {
     appAPI?: AppAPI;
     petAPI?: PetAPI;
     toyAPI?: ToyAPI;
-    /** @deprecated removed in Task 11 */
-    petThemesAPI?: PetThemesAPI;
     figuresAPI?: FiguresAPI;
     dataAPI?: DesktopDataAPI;
     dialogAPI?: DialogAPI;
