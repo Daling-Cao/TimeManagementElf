@@ -731,26 +731,36 @@ function feedFigure(foodId) {
   sendPetState({ type: 'feed', foodId, inventory });
 }
 
-/** 旧 cat-food.json 的库存归到宠物页上报的旧主题对应的角色（30 秒没上报就归到 cat）。 */
+function legacyThemesRoot() {
+  return path.join(app.getPath('userData'), 'pet-themes');
+}
+
+/**
+ * 旧 cat-food.json 的库存归到宠物页上报的旧主题对应的角色（30 秒没上报就归到 cat）。
+ * 只看本机的 pendingLegacyInventory（app-settings.json，每台电脑一份）；导入成功后
+ * cat-food.json 改名为 cat-food.json.imported，所以设置被清掉也不会重复导入，
+ * 而共用数据文件夹的另一台电脑仍会导入它自己的 cat-food.json。
+ */
 function finishLegacyInventory(themeId) {
   clearTimeout(legacyInventoryTimer);
   legacyInventoryTimer = null;
   if (!readSettings().pendingLegacyInventory) return;
-  const figureId = figures.resolveId(legacyThemeToFigureId(themeId));
-  const legacyFile = path.join(app.getPath('userData'), 'cat-food.json');
-  let old = null;
-  try {
-    old = JSON.parse(fs.readFileSync(legacyFile, 'utf8'));
-  } catch (error) {
-    if (error.code !== 'ENOENT') {
-      log.warn('figure-food', 'Could not read legacy cat-food.json', { error: error.message });
-    }
+  const legacyId = legacyThemeToFigureId(themeId);
+  // 旧主题这次没迁移成功（pet-themes 还在）：自定义主题对应的角色还不存在，或者没等到上报，
+  // 都先不归到 cat，下次启动迁移重试后再处理。
+  const migrationPending = fs.existsSync(legacyThemesRoot());
+  if (migrationPending && (!themeId || (legacyId !== 'cat' && !figures.get(legacyId)))) {
+    log.warn('figure-food', 'Legacy inventory kept pending until the old theme is migrated', { themeId });
+    return;
   }
-  if (old) figureFood.importLegacy(old, figureId);
+  const figureId = figures.resolveId(legacyId);
+  const legacyFile = path.join(app.getPath('userData'), 'cat-food.json');
+  const result = figureFood.importLegacyFile(legacyFile, figureId);
+  log.info('figure-food', 'Legacy inventory handled', { themeId, figureId, result });
+  if (result === 'retry') return;
   const patch = { pendingLegacyInventory: false };
   if (!readSettings().figureId) patch.figureId = figureId;
   writeSettings(patch);
-  log.info('figure-food', 'Legacy inventory handled', { themeId, figureId, imported: !!old });
   syncSelectedFigure();
 }
 
@@ -759,7 +769,7 @@ function initFigures(dataRoot) {
   const builtinDir = figuresBuiltinDir();
   figures.init({ builtinDir, root: dataRoot, protocol, net, onChange: onFiguresEvent });
   if (!readSettings().figuresMigrated) {
-    const oldRoot = path.join(app.getPath('userData'), 'pet-themes');
+    const oldRoot = legacyThemesRoot();
     try {
       const { migrated } = migrateThemes({
         oldRoot,
