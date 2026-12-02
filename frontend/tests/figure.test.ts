@@ -75,9 +75,16 @@ test('resolveSlot uses fallback run→walk', () => {
   assert.equal(resolveSlot(fig, 'walk', registry), 'walk');
 });
 
-test('resolveSlot follows the chain recursively (teasecrouch → pouncestart → teasewatch → sit)', () => {
+test('resolveSlot follows the chain (teasepaw → teasewatch → sit)', () => {
   const fig = makeFigure({ slots: { sit: ['idle'] } });
-  assert.equal(resolveSlot(fig, 'teasecrouch', registry), 'idle');
+  assert.equal(resolveSlot(fig, 'teasepaw', registry), 'idle');
+  // teasewatch 没有回退：没填就由调用方用「调皮」，和以前一样
+  assert.equal(resolveSlot(fig, 'teasewatch', registry), null);
+  assert.equal(resolveSlot(fig, 'teasecrouch', registry), null);
+  // teasecrouch → pouncestart → teasewatch
+  const fig2 = makeFigure({ slots: { sit: ['idle'], teasewatch: ['jumpL'] } });
+  assert.equal(resolveSlot(fig2, 'teasecrouch', registry), 'jumpL');
+  assert.equal(resolveSlot(fig2, 'teasepaw', registry), 'jumpL');
 });
 
 test('resolveSlot returns null when chain empty', () => {

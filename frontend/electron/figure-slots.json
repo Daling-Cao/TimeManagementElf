@@ -20,7 +20,7 @@
     { "id": "fidget", "group": "rest", "name": "小动作（舔毛 / 伸懒腰）", "hint": "随机停下时偶尔做，可以放多个动作随机挑（没填就用坐下发呆）", "fallback": ["sit"], "awake": true },
     { "id": "sleep", "group": "rest", "name": "趴着睡觉", "hint": "长时间休息时偶尔睡一会儿（没填就用「闲置」）", "fallback": [], "awake": false },
 
-    { "id": "teasewatch", "group": "tease", "name": "盯着玩具", "hint": "逗猫时没填下面两个动作就用它（没填就用「调皮」）", "fallback": ["sit"], "awake": true },
+    { "id": "teasewatch", "group": "tease", "name": "盯着玩具", "hint": "逗猫时没填下面两个动作就用它（没填就用「调皮」）", "fallback": [], "awake": true },
     { "id": "teasecrouch", "group": "tease", "name": "准备扑", "hint": "玩具在不远处停下：压低身子、屁股扭一扭，盯一会儿就扑，循环播放（没填就用扑前蓄力 / 盯着玩具 + 扭屁股）", "fallback": ["pouncestart", "teasewatch"], "awake": true },
     { "id": "teasepaw", "group": "tease", "name": "坐着拨弄", "hint": "玩具就在跟前：坐着用爪子拨，循环播放（没填就用盯着玩具 / 坐下发呆 + 小爪子）", "fallback": ["teasewatch", "sit"], "awake": true },
     { "id": "pouncestart", "group": "tease", "name": "扑前蓄力", "hint": "屁股扭一扭，约 0.3 秒", "fallback": [], "awake": true },
