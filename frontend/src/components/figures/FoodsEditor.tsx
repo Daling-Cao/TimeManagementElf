@@ -33,17 +33,7 @@ const FoodCard: React.FC<EditorProps & { food: FigureFood; inventory: Inventory 
   const uploadIcon = async (file: File) => {
     try {
       const { data, ext } = await readImageFile(file);
-      // 内置的猫条 / 猫粮图优先于图标：换成自己的图标时先去掉它
-      if (food.builtinArt) {
-        edit((cur) => ({
-          foods: cur.foods.map((f) => {
-            if (f.id !== food.id) return f;
-            const next = { ...f };
-            delete next.builtinArt;
-            return next;
-          }),
-        }));
-      }
+      // 主进程在图标保存成功后才去掉内置的猫条 / 猫粮图（builtinArt）
       call(() => window.figuresAPI!.setFoodIcon(info.id, food.id, data, ext), `「${food.name}」的图标已更新`);
     } catch (error) {
       fail(error instanceof Error ? error.message : String(error));

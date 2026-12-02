@@ -290,3 +290,14 @@ test('inbox: zip over the 200 MB cap is not read, marked .zip.failed with an err
   assert.deepEqual(fs.readdirSync(inbox), ['big.zip.failed']);
   assert.ok(events.some((e) => e.type === 'error' && /200 MB/.test(e.message)), JSON.stringify(events));
 });
+
+test('setFoodIcon drops builtinArt only when the icon was saved', () => {
+  setup();
+  figures.installZip(pkg(fig({ foods: [{ id: 'treat', name: '猫条', builtinArt: 'treat' }] })));
+  assert.equal(figures.get('demo').figure.foods[0].builtinArt, 'treat');
+  assert.throws(() => figures.setFoodIcon('demo', 'treat', strToU8('MZ...'), 'gif'));
+  assert.equal(figures.get('demo').figure.foods[0].builtinArt, 'treat', 'kept after a failed upload');
+  const info = figures.setFoodIcon('demo', 'treat', GIF, 'gif');
+  assert.ok(info.figure.foods[0].icon);
+  assert.equal(info.figure.foods[0].builtinArt, undefined);
+});

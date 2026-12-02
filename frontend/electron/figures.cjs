@@ -298,7 +298,12 @@ function setFoodIcon(id, foodId, data, ext) {
   const food = cur.foods.find((f) => f.id === foodId);
   if (!food) throw new Error(`找不到食物：${foodId}`);
   const name = writeImage(id, `food-${foodId}`, data, ext);
-  const result = save(id, { ...cur, foods: cur.foods.map((f) => (f.id === foodId ? { ...f, icon: name } : f)) });
+  // 内置的猫条 / 猫粮图优先于图标：图标保存成功的同一次写入里去掉它（上传失败时保持原样）
+  const withIcon = (f) => {
+    const { builtinArt: _drop, ...rest } = f;
+    return { ...rest, icon: name };
+  };
+  const result = save(id, { ...cur, foods: cur.foods.map((f) => (f.id === foodId ? withIcon(f) : f)) });
   dropIfUnused(id, food.icon);
   return result;
 }
