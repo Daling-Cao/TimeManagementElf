@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>__elf_focus_pill__</title>
+    <!-- 专注中的任务标题：固定位置的小窗，不跟着小猫走。由 electron/focus-pill.cjs 控制。 -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        background: transparent;
+        overflow: hidden;
+        user-select: none;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #pill {
+        /* 整个小窗可以拖动换位置 */
+        -webkit-app-region: drag;
+        cursor: move;
+        max-width: 360px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        background: rgba(15, 23, 42, 0.9);
+        color: #ffedd5;
+        font-family: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 5px 12px;
+        border-radius: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="pill"></div>
+    <script>
+      // 主进程用 executeJavaScript 调用；返回内容宽度，好让窗口贴合文字。
+      window.setPill = (text) => {
+        const el = document.getElementById('pill');
+        el.textContent = text;
+        el.title = text;
+        return Math.ceil(el.getBoundingClientRect().width);
+      };
+    </script>
+  </body>
+</html>

@@ -1,0 +1,358 @@
+/*
+ * 主窗口界面主题。页面里的内联样式都引用 --tm-* 变量，
+ * 切换主题 = 改 <html data-ui-theme="...">（见 src/core/uiTheme.ts）。
+ * 新增主题：复制一段变量块 + 在 UI_THEMES 里登记。
+ */
+
+/* ---------- 经典简洁（原来的样子，也是变量的兜底值） ---------- */
+:root,
+:root[data-ui-theme='classic'] {
+  color-scheme: light;
+  --tm-font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
+  --tm-font-display: var(--tm-font-body);
+  --tm-font-num: ui-monospace, 'SF Mono', Consolas, monospace;
+  --tm-page: #f9fafb;
+  --tm-page-image: none;
+
+  --tm-text: #111827;
+  --tm-text-2: #374151;
+  --tm-muted: #6b7280;
+  --tm-faint: #9ca3af;
+  --tm-border: #e5e7eb;
+  --tm-border-strong: #d1d5db;
+  --tm-surface: #ffffff;
+  --tm-surface-alt: #f3f4f6;
+  --tm-bg: #f9fafb;
+  --tm-on-color: #ffffff;
+  --tm-input-bg: #ffffff;
+  --tm-overlay: rgba(17, 24, 39, 0.45);
+
+  --tm-primary: #0284c7;
+  --tm-primary-strong: #0369a1;
+  --tm-primary-soft: #e0f2fe;
+  --tm-danger: #ef4444;
+  --tm-danger-strong: #b91c1c;
+  --tm-danger-soft: #fef2f2;
+  --tm-danger-border: #fecaca;
+  --tm-success: #10b981;
+  --tm-success-strong: #065f46;
+  --tm-success-soft: #f0fdf4;
+  --tm-success-border: #86efac;
+  --tm-warning: #f59e0b;
+  --tm-warning-strong: #92400e;
+  --tm-warning-soft: #fef3c7;
+  --tm-warning-border: #fcd34d;
+  --tm-info: #3b82f6;
+  --tm-info-strong: #1e40af;
+  --tm-info-soft: #eff6ff;
+  --tm-info-border: #bfdbfe;
+  --tm-accent: #7c3aed;
+  --tm-accent-strong: #5b21b6;
+  --tm-accent-soft: #f5f3ff;
+  --tm-accent-border: #c4b5fd;
+
+  --tm-r-sm: 4px;
+  --tm-r-md: 8px;
+  --tm-r-lg: 12px;
+  --tm-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --tm-shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
+  --tm-shadow-lg: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  --tm-btn-press: none;
+}
+
+/* ---------- A · 奶油马卡龙 ---------- */
+:root[data-ui-theme='macaron'] {
+  --tm-font-body: 'Nunito', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+  --tm-font-display: 'ZCOOL KuaiLe', 'Nunito', 'Microsoft YaHei UI', sans-serif;
+  --tm-font-num: 'ZCOOL KuaiLe', 'Nunito', sans-serif;
+  --tm-page: #fff6ec;
+  --tm-page-image: radial-gradient(#fbe1d3 1.5px, transparent 1.6px);
+
+  --tm-text: #5c3a2e;
+  --tm-text-2: #7a4b3a;
+  --tm-muted: #a07c6c;
+  --tm-faint: #c9ab9c;
+  --tm-border: #f6ddd2;
+  --tm-border-strong: #efc6b6;
+  --tm-surface: #ffffff;
+  --tm-surface-alt: #fff0e4;
+  --tm-bg: #fff8f1;
+  --tm-on-color: #ffffff;
+  --tm-input-bg: #fffaf5;
+  --tm-overlay: rgba(122, 75, 58, 0.35);
+
+  --tm-primary: #e8746a;
+  --tm-primary-strong: #c9564c;
+  --tm-primary-soft: #ffe6df;
+  --tm-danger: #f08a7e;
+  --tm-danger-strong: #b8473c;
+  --tm-danger-soft: #ffece7;
+  --tm-danger-border: #f9c4bb;
+  --tm-success: #6cc79a;
+  --tm-success-strong: #3f7a5a;
+  --tm-success-soft: #eaf6ef;
+  --tm-success-border: #b5e3c9;
+  --tm-warning: #f5b84a;
+  --tm-warning-strong: #8a5a12;
+  --tm-warning-soft: #fff3d6;
+  --tm-warning-border: #fcd98b;
+  --tm-info: #7fb2e5;
+  --tm-info-strong: #3f6d9c;
+  --tm-info-soft: #eef5fc;
+  --tm-info-border: #c7dcf2;
+  --tm-accent: #b892e6;
+  --tm-accent-strong: #6e4ba3;
+  --tm-accent-soft: #f6efff;
+  --tm-accent-border: #dccaf5;
+
+  --tm-r-sm: 10px;
+  --tm-r-md: 16px;
+  --tm-r-lg: 24px;
+  --tm-shadow-sm: 0 2px 0 #f6e3d6;
+  --tm-shadow-md: 0 0 0 2px #fbe3d9, 0 6px 0 #f6e3d6;
+  --tm-shadow-lg: 0 0 0 3px #fbe3d9, 0 14px 30px rgba(196, 120, 90, 0.18);
+  --tm-btn-press: inset 0 -3px 0 rgba(0, 0, 0, 0.12);
+}
+
+/* ---------- B · 像素猫咪（深色） ---------- */
+:root[data-ui-theme='pixel'] {
+  color-scheme: dark;
+  --tm-font-body: 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+  --tm-font-display: 'ZCOOL QingKe HuangYou', 'Microsoft YaHei UI', sans-serif;
+  --tm-font-num: 'Press Start 2P', 'ZCOOL QingKe HuangYou', monospace;
+  --tm-page: #2b2450;
+  --tm-page-image: linear-gradient(rgba(255, 255, 255, 0.03) 2px, transparent 2px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 2px, transparent 2px);
+
+  --tm-text: #fff3c4;
+  --tm-text-2: #e6dfff;
+  --tm-muted: #b9b2e8;
+  --tm-faint: #8a82c4;
+  --tm-border: #554a98;
+  --tm-border-strong: #7a6fc4;
+  --tm-surface: #3a3170;
+  --tm-surface-alt: #463c85;
+  --tm-bg: #322a62;
+  --tm-on-color: #1b1538;
+  --tm-input-bg: #2b2450;
+  --tm-overlay: rgba(10, 6, 28, 0.6);
+
+  --tm-primary: #7fe3c4;
+  --tm-primary-strong: #b5f3df;
+  --tm-primary-soft: #2f5c62;
+  --tm-danger: #ff8fa3;
+  --tm-danger-strong: #ffc2cd;
+  --tm-danger-soft: #5a2e5c;
+  --tm-danger-border: #a8517a;
+  --tm-success: #7fe3c4;
+  --tm-success-strong: #c4f7e6;
+  --tm-success-soft: #2f5c62;
+  --tm-success-border: #4fae96;
+  --tm-warning: #ffd166;
+  --tm-warning-strong: #ffe7a8;
+  --tm-warning-soft: #5c4a3c;
+  --tm-warning-border: #b8944a;
+  --tm-info: #8ab4ff;
+  --tm-info-strong: #cfe0ff;
+  --tm-info-soft: #34407a;
+  --tm-info-border: #5b72c4;
+  --tm-accent: #c79bff;
+  --tm-accent-strong: #e8d6ff;
+  --tm-accent-soft: #4a3a85;
+  --tm-accent-border: #8a6fd1;
+
+  --tm-r-sm: 0px;
+  --tm-r-md: 2px;
+  --tm-r-lg: 2px;
+  --tm-shadow-sm: 0 0 0 2px #15102e;
+  --tm-shadow-md: 0 0 0 3px #fff3c4, 6px 6px 0 3px #15102e;
+  --tm-shadow-lg: 0 0 0 3px #fff3c4, 8px 8px 0 3px #15102e;
+  --tm-btn-press: 3px 3px 0 #15102e;
+}
+
+/* ---------- C · 手账贴纸 ---------- */
+:root[data-ui-theme='journal'] {
+  --tm-font-body: 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+  --tm-font-display: 'Ma Shan Zheng', 'KaiTi', 'STKaiti', cursive;
+  --tm-font-num: 'Ma Shan Zheng', 'KaiTi', cursive;
+  --tm-page: #fbf7ef;
+  --tm-page-image: linear-gradient(#efe7d6 1px, transparent 1px),
+    linear-gradient(90deg, #efe7d6 1px, transparent 1px);
+
+  --tm-text: #4a3a2c;
+  --tm-text-2: #5a4636;
+  --tm-muted: #8c7a68;
+  --tm-faint: #b8a894;
+  --tm-border: #e8dcc6;
+  --tm-border-strong: #d8c7a8;
+  --tm-surface: #fffdf8;
+  --tm-surface-alt: #f6efe2;
+  --tm-bg: #fbf7ef;
+  --tm-on-color: #ffffff;
+  --tm-input-bg: #fffdf8;
+  --tm-overlay: rgba(74, 58, 44, 0.35);
+
+  --tm-primary: #d9534f;
+  --tm-primary-strong: #a8332f;
+  --tm-primary-soft: #fbe3df;
+  --tm-danger: #e5736e;
+  --tm-danger-strong: #7a2723;
+  --tm-danger-soft: #fcebe8;
+  --tm-danger-border: #f4b5b0;
+  --tm-success: #6e9f7e;
+  --tm-success-strong: #3d634a;
+  --tm-success-soft: #e8f3eb;
+  --tm-success-border: #bfe3d0;
+  --tm-warning: #e5b740;
+  --tm-warning-strong: #6b4a10;
+  --tm-warning-soft: #fff4cf;
+  --tm-warning-border: #f1d77f;
+  --tm-info: #6c97c4;
+  --tm-info-strong: #3a5f86;
+  --tm-info-soft: #eaf1f8;
+  --tm-info-border: #c3d6ea;
+  --tm-accent: #a07cc5;
+  --tm-accent-strong: #5f437f;
+  --tm-accent-soft: #f3edf9;
+  --tm-accent-border: #d6c6e8;
+
+  --tm-r-sm: 4px;
+  --tm-r-md: 10px;
+  --tm-r-lg: 6px;
+  --tm-shadow-sm: 0 1px 0 #e8dcc6;
+  --tm-shadow-md: 0 0 0 1px #e8dcc6, 3px 4px 0 rgba(140, 122, 104, 0.18);
+  --tm-shadow-lg: 0 0 0 1px #e8dcc6, 6px 8px 0 rgba(140, 122, 104, 0.2);
+  --tm-btn-press: 0 0 0 3px #ffffff, 0 0 0 4px rgba(140, 122, 104, 0.35);
+}
+
+/* ================= 通用（所有主题） ================= */
+body {
+  font-family: var(--tm-font-body);
+  background-color: var(--tm-page);
+  background-image: var(--tm-page-image);
+  background-size: 18px 18px;
+  color: var(--tm-text);
+}
+
+button, input, textarea, select {
+  font-family: inherit;
+}
+
+input, textarea, select {
+  background-color: var(--tm-input-bg);
+  color: var(--tm-text);
+}
+
+h1, h2, h3, h4, button, nav a, .tm-display {
+  font-family: var(--tm-font-display);
+}
+
+/* 页面根节点：底色交给 body，好让背景花纹透出来 */
+.App > div:first-child {
+  background: transparent !important;
+}
+
+header {
+  background-color: color-mix(in srgb, var(--tm-surface) 88%, transparent) !important;
+  border-bottom-color: var(--tm-border) !important;
+  backdrop-filter: blur(6px);
+}
+
+/* 按钮：轻轻弹一下 */
+button {
+  transition: transform 0.12s ease, filter 0.12s ease, box-shadow 0.12s ease;
+}
+button:not(:disabled):hover {
+  filter: brightness(1.04);
+}
+button:not(:disabled):active {
+  transform: scale(0.96);
+}
+button[style*='background'] {
+  box-shadow: var(--tm-btn-press);
+}
+
+/* 导航链接变成圆角标签；当前页的链接内联色是 --tm-primary */
+nav a {
+  padding: 4px 12px;
+  border-radius: var(--tm-r-md);
+  transition: background-color 0.15s, color 0.15s;
+}
+nav a:hover {
+  background: var(--tm-surface-alt);
+  color: var(--tm-primary) !important;
+}
+nav a[style*='--tm-primary'] {
+  background: var(--tm-primary-soft);
+}
+
+/* 主题切换下拉 */
+.tm-theme-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--tm-muted);
+}
+.tm-theme-switch select {
+  border: 1px solid var(--tm-border);
+  border-radius: var(--tm-r-md);
+  padding: 3px 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+/* ---------- 番茄钟进度：圆环 / 像素块（SimpleTomatoPage 按主题选） ---------- */
+.tm-ring {
+  display: block;
+  margin: 0 auto 20px;
+}
+.tm-ring-track { stroke: var(--tm-surface-alt); }
+.tm-ring-bar { transition: stroke-dashoffset 1s linear; }
+.tm-pixel-bar {
+  display: flex;
+  gap: 3px;
+  margin-bottom: 24px;
+}
+.tm-pixel-bar span {
+  flex: 1;
+  height: 12px;
+  background: var(--tm-border);
+}
+.tm-pixel-bar span.on { background: var(--tm-success); }
+.tm-pixel-bar.running span.on { background: var(--tm-danger); }
+
+/* ---------- 主题专属点缀 ---------- */
+:root[data-ui-theme='macaron'] main > div[style*='--tm-shadow-md'] {
+  outline: 2px dashed var(--tm-border-strong);
+  outline-offset: -10px;
+}
+
+:root[data-ui-theme='pixel'] h1 {
+  letter-spacing: 1px;
+  text-shadow: 2px 2px 0 #15102e;
+}
+:root[data-ui-theme='pixel'] img,
+:root[data-ui-theme='pixel'] canvas {
+  image-rendering: pixelated;
+}
+
+/* 手账：主卡片微微倾斜 + 顶部和纸胶带 */
+:root[data-ui-theme='journal'] main > div[style*='--tm-shadow-md'] {
+  position: relative;
+  transform: rotate(-0.4deg);
+}
+:root[data-ui-theme='journal'] main > div[style*='--tm-shadow-md']::before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 96px;
+  height: 20px;
+  transform: translateX(-50%) rotate(2deg);
+  background: rgba(191, 227, 208, 0.85);
+  pointer-events: none;
+}
+:root[data-ui-theme='journal'] h1 {
+  font-size: 28px !important;
+}
