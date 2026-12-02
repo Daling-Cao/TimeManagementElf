@@ -47,7 +47,8 @@ function convert(theme, cat, themeDir, catDir) {
   };
   const motionOf = (key, fallback) => (MOTIONS.includes(motions[key]) ? motions[key] : fallback);
 
-  // 标准状态：没上传的用猫包里的动画
+  // 标准状态：没上传的用猫包里的动画（像素画，所以这时要 pixelated）
+  let usesCatArt = false;
   for (const id of STANDARD) {
     const base = cat.actions[id];
     let name = uploaded(id);
@@ -55,6 +56,7 @@ function convert(theme, cat, themeDir, catDir) {
     else if (base && base.files.l) {
       name = base.files.l;
       addFile(name, path.join(catDir, name));
+      usesCatArt = true;
     }
     actions[id] = {
       name: base ? base.name : id,
@@ -105,15 +107,18 @@ function convert(theme, cat, themeDir, catDir) {
   }
   if (actIds.has('eatdone')) for (const f of foods) f.done = ['eatdone'];
 
-  const b = theme.behavior || {};
-  const cel = b.celebrate || {};
+  // 旧主题读取时会按字段补默认值（旧 pet-themes.cjs 的 cleanBehavior），这里照样补上
+  const b = theme.behavior && typeof theme.behavior === 'object' ? theme.behavior : {};
+  const cel = b.celebrate && typeof b.celebrate === 'object' ? b.celebrate : {};
+  const orDefault = (picked, id) => (picked.length ? picked : [id]);
+  const random = Array.isArray(b.random) ? b.random : [{ state: 'play', minMinutes: 30, maxMinutes: 45, seconds: 6 }];
   const behavior = {
-    idle: pickSingle(b.idle, actions),
-    focus: pickSingle(b.focus, actions),
+    idle: orDefault(pickSingle(b.idle, actions), 'idle'),
+    focus: orDefault(pickSingle(b.focus, actions), 'focus'),
     paused: pickSingle(b.paused, actions),
     break: pickSingle(b.break, actions),
-    celebrate: { actions: pickSingle(cel.state, actions), seconds: cel.seconds },
-    random: (Array.isArray(b.random) ? b.random : []).map((r) => ({
+    celebrate: { actions: orDefault(pickSingle(cel.state, actions), 'celebrate'), seconds: cel.seconds ?? 6 },
+    random: random.map((r) => ({
       actions: pickSingle(r && r.state, actions),
       minMinutes: r && r.minMinutes,
       maxMinutes: r && r.maxMinutes,
@@ -133,7 +138,7 @@ function convert(theme, cat, themeDir, catDir) {
     version: '1.0.0',
     author: '',
     description: '',
-    pixelated: theme.pixelated === true,
+    pixelated: theme.pixelated === true || usesCatArt,
     size: theme.size,
     texts: cat.texts,
     actions,
