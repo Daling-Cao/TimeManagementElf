@@ -89,6 +89,32 @@ test('update writes .local-edits; reinstall keeps a -mine copy', () => {
   assert.ok(!fs.existsSync(path.join(root, 'figures', 'demo', '.local-edits')));
 });
 
+test('second edit+reinstall keeps both -mine copies', () => {
+  setup();
+  figures.installZip(pkg());
+  figures.update('demo', { size: 111 });
+  figures.installZip(pkg(fig({ version: '1.1.0' })));
+  figures.update('demo-mine', { size: 122 });
+  figures.update('demo', { size: 133 });
+  figures.installZip(pkg(fig({ version: '1.2.0' })));
+  assert.equal(figures.get('demo-mine').figure.size, 122);
+  assert.equal(figures.get('demo-mine-2').figure.size, 133);
+  assert.equal(figures.get('demo-mine-2').name, 'Demo（我的修改）');
+  assert.equal(figures.get('demo').figure.version, '1.2.0');
+});
+
+test('-mine id respects the 40-char limit', () => {
+  setup();
+  const long = 'a'.repeat(40);
+  figures.installZip(pkg(fig({ id: long })));
+  figures.update(long, { size: 111 });
+  figures.installZip(pkg(fig({ id: long })));
+  figures.update(long, { size: 122 });
+  figures.installZip(pkg(fig({ id: long })));
+  const ids = figures.list().map((f) => f.id).filter((i) => i !== long && i !== 'cat').sort();
+  assert.deepEqual(ids, [`${'a'.repeat(33)}-mine-2`, `${'a'.repeat(35)}-mine`]);
+});
+
 test('setActionFile / clearActionFile / setFoodIcon', () => {
   const root = setup();
   figures.installZip(pkg(fig({ foods: [{ id: 'fish', name: '鱼' }] })));

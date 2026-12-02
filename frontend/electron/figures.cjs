@@ -337,11 +337,20 @@ function create({ copyFrom, name } = {}) {
   return info(newId);
 }
 
-/** 安装前把带本地修改的旧版本另存为 <id>-mine */
+/** 未被占用的 <id>-mine、<id>-mine-2…（不超过 40 个字符），已有的修改副本永远不会被覆盖 */
+function freeMineId(id) {
+  for (let n = 1; ; n++) {
+    const suffix = n === 1 ? '-mine' : `-mine-${n}`;
+    const candidate = `${id.slice(0, 40 - suffix.length)}${suffix}`;
+    if (isUserId(candidate) && !users.has(candidate) && !fs.existsSync(path.join(figuresDir, candidate))) return candidate;
+  }
+}
+
+/** 安装前把带本地修改的旧版本另存为 <id>-mine（已存在时用 <id>-mine-2…） */
 function keepLocalEdits(id) {
   const cur = users.get(id);
   if (!cur || !fs.existsSync(path.join(figuresDir, id, LOCAL_EDITS))) return;
-  const mineId = `${id.slice(0, 40 - '-mine'.length)}-mine`;
+  const mineId = freeMineId(id);
   const name = `${cur.name.slice(0, 40 - MINE_SUFFIX.length)}${MINE_SUFFIX}`;
   const savedId = writeCopy(cleanFigure({ ...cur, id: mineId, name }), referencedFiles(id));
   fs.writeFileSync(path.join(figuresDir, savedId, LOCAL_EDITS), new Date().toISOString());
