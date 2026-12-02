@@ -26,6 +26,16 @@ import type {
   PetStateId,
 } from './petAPI';
 
+// 旧的主题选择，在任何 effect 写 localStorage 之前（模块加载时）读一次，原样上报给主进程
+// 用来迁移旧库存 / 选中角色。
+const LEGACY_THEME_AT_LOAD: string = (() => {
+  try {
+    return localStorage.getItem('pet-theme') ?? '';
+  } catch {
+    return '';
+  }
+})();
+
 const DRAG_THRESHOLD = 4; // px of movement before it counts as a drag
 
 // "fast" mode (add ?fast to the pet URL) shortens the random cooldowns so the
@@ -189,19 +199,14 @@ const DesktopPet = () => {
     if (customThemes === null) return;
     if (!themes.some((t) => t.id === themeId)) {
       setThemeId(DEFAULT_THEME_ID);
-      saveThemeId(DEFAULT_THEME_ID);
+      // 没有旧的主题接口时不改写保存的选择：它是迁移用的旧值（见 LEGACY_THEME_AT_LOAD）。
+      if (window.petThemesAPI) saveThemeId(DEFAULT_THEME_ID);
     }
   }, [customThemes, themes, themeId]);
 
   // 主进程迁移旧库存 / 选中角色要用到旧的主题选择：启动时上报一次（Task 8 起由新的宠物页负责）。
   useEffect(() => {
-    let legacy = '';
-    try {
-      legacy = localStorage.getItem('pet-theme') ?? '';
-    } catch {
-      /* 读不到就当没有 */
-    }
-    window.petAPI?.reportLegacyTheme(legacy);
+    window.petAPI?.reportLegacyTheme(LEGACY_THEME_AT_LOAD);
   }, []);
 
   // 右键菜单「大小」的勾选
@@ -598,7 +603,7 @@ const DesktopPet = () => {
                   }
                   // A broken/missing theme asset falls back to the built-in cat.
                   setThemeId(DEFAULT_THEME_ID);
-                  saveThemeId(DEFAULT_THEME_ID);
+                  if (window.petThemesAPI) saveThemeId(DEFAULT_THEME_ID);
                 }}
               />
             </div>

@@ -759,9 +759,10 @@ function initFigures(dataRoot) {
   const builtinDir = figuresBuiltinDir();
   figures.init({ builtinDir, root: dataRoot, protocol, net, onChange: onFiguresEvent });
   if (!readSettings().figuresMigrated) {
+    const oldRoot = path.join(app.getPath('userData'), 'pet-themes');
     try {
       const { migrated } = migrateThemes({
-        oldRoot: path.join(app.getPath('userData'), 'pet-themes'),
+        oldRoot,
         figuresRoot: path.join(dataRoot, 'figures'),
         catDir: path.join(builtinDir, 'cat'),
         log: { warn: (message) => log.warn('figure-migrate', String(message)) },
@@ -771,7 +772,14 @@ function initFigures(dataRoot) {
     } catch (error) {
       log.error('figure-migrate', 'Theme migration failed', { error });
     }
-    writeSettings({ figuresMigrated: 1, pendingLegacyInventory: true });
+    const patch = {};
+    // 只有旧目录不在了（本来就没有，或全部成功后已改名为 .migrated）才算迁移完成；
+    // 否则下次启动重试失败的主题（已迁移的会跳过）。
+    if (!fs.existsSync(oldRoot)) patch.figuresMigrated = 1;
+    else log.warn('figure-migrate', 'Some themes were not migrated; will retry on next start', { oldRoot });
+    // 旧库存只等一次宠物页上报，不受主题迁移失败影响。
+    if (readSettings().pendingLegacyInventory === undefined) patch.pendingLegacyInventory = true;
+    if (Object.keys(patch).length > 0) writeSettings(patch);
   }
   figureFood.init(figureFoodFile(dataRoot));
   lastSelectedFigureId = figures.resolveId(readSettings().figureId);
