@@ -1,0 +1,34 @@
+{
+  "groups": [
+    { "id": "move", "name": "🚶 移动" },
+    { "id": "jump", "name": "🦘 跳跃（起跳 → 空中 → 落地，三段连播）" },
+    { "id": "rest", "name": "😺 停下来时" },
+    { "id": "tease", "name": "🦋 逗猫" },
+    { "id": "feed", "name": "🍖 喂猫" },
+    { "id": "other", "name": "✋ 其他" }
+  ],
+  "slots": [
+    { "id": "walk", "group": "move", "name": "走路", "hint": "在地面 / 窗口边缘上慢慢走，循环播放", "fallback": [], "awake": true },
+    { "id": "run", "group": "move", "name": "奔跑", "hint": "追玩具时快跑，循环播放（没填就用走路）", "fallback": ["walk"], "awake": true },
+    { "id": "climb", "group": "move", "name": "爬墙 / 倒挂行走", "hint": "贴着窗口侧面、屏幕侧边或天花板走（没填就用走路）", "fallback": ["walk"], "awake": true },
+
+    { "id": "jumpstart", "group": "jump", "name": "起跳", "hint": "下蹲蓄力，约 0.2 秒", "fallback": [], "awake": true },
+    { "id": "jumpair", "group": "jump", "name": "空中", "hint": "腾空飞跃，播放整个滞空时间", "fallback": [], "awake": true },
+    { "id": "jumpland", "group": "jump", "name": "落地", "hint": "落地缓冲，约 0.3 秒。走着走着忽然跳起来、跳到别的窗口、拖拽后落下都会用这三段", "fallback": [], "awake": true },
+
+    { "id": "sit", "group": "rest", "name": "坐下发呆", "hint": "停下来休息时最常做的动作（没填就用舔毛 / 伸懒腰，都没有就用「调皮」状态）", "fallback": [], "awake": true },
+    { "id": "fidget", "group": "rest", "name": "小动作（舔毛 / 伸懒腰）", "hint": "随机停下时偶尔做，可以放多个动作随机挑（没填就用坐下发呆）", "fallback": ["sit"], "awake": true },
+    { "id": "sleep", "group": "rest", "name": "趴着睡觉", "hint": "长时间休息时偶尔睡一会儿（没填就用「闲置」）", "fallback": [], "awake": false },
+
+    { "id": "teasewatch", "group": "tease", "name": "盯着玩具", "hint": "逗猫时没填下面两个动作就用它（没填就用「调皮」）", "fallback": ["sit"], "awake": true },
+    { "id": "teasecrouch", "group": "tease", "name": "准备扑", "hint": "玩具在不远处停下：压低身子、屁股扭一扭，盯一会儿就扑，循环播放（没填就用扑前蓄力 / 盯着玩具 + 扭屁股）", "fallback": ["pouncestart", "teasewatch"], "awake": true },
+    { "id": "teasepaw", "group": "tease", "name": "坐着拨弄", "hint": "玩具就在跟前：坐着用爪子拨，循环播放（没填就用盯着玩具 / 坐下发呆 + 小爪子）", "fallback": ["teasewatch", "sit"], "awake": true },
+    { "id": "pouncestart", "group": "tease", "name": "扑前蓄力", "hint": "屁股扭一扭，约 0.3 秒", "fallback": [], "awake": true },
+    { "id": "pounceair", "group": "tease", "name": "扑出去", "hint": "扑向玩具", "fallback": [], "awake": true },
+    { "id": "pounceland", "group": "tease", "name": "扑完落地", "hint": "约 0.3 秒", "fallback": [], "awake": true },
+
+    { "id": "eatdone", "group": "feed", "name": "吃完满足", "hint": "吃完舔嘴、冒爱心，约 2.5 秒", "fallback": ["sit"], "awake": true },
+
+    { "id": "drag", "group": "other", "name": "被拎起来", "hint": "用鼠标拖着小猫时", "fallback": [], "awake": true }
+  ]
+}

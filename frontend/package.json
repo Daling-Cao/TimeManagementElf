@@ -17,7 +17,8 @@
     "icon:build": "node scripts/build-app-icon.mjs",
     "dist:win": "npm run icon:build && npm run build && electron --version && node scripts/package-windows.mjs",
     "themes:preview": "node scripts/preview-sprites.mjs",
-    "themes:gif": "node scripts/build-gif-theme.mjs"
+    "themes:gif": "node scripts/build-gif-theme.mjs",
+    "test": "node --test \"electron/__tests__/*.test.cjs\""
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.4.0",
