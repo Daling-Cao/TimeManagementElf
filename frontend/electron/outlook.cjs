@@ -2,6 +2,7 @@
 // 不需要登录或 Graph 权限；新版 Outlook（olk.exe）不支持 COM，会返回错误提示。
 const { spawn } = require('node:child_process');
 const log = require('./logger.cjs');
+const { mergeInvites } = require('./outlook-invites.cjs');
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_DAYS = 62;
@@ -16,10 +17,16 @@ try {
   $start = [datetime]::ParseExact('${startKey}', 'yyyy-MM-dd', [cultureinfo]::InvariantCulture)
   $end = [datetime]::ParseExact('${endExclusiveKey}', 'yyyy-MM-dd', [cultureinfo]::InvariantCulture)
   $outlook = New-Object -ComObject Outlook.Application
-  $items = $outlook.GetNamespace('MAPI').GetDefaultFolder(9).Items
+  $ns = $outlook.GetNamespace('MAPI')
+  $cal = $ns.GetDefaultFolder(9)
+  $items = $cal.Items
   $items.IncludeRecurrences = $true
   $items.Sort('[Start]')
   $inv = [cultureinfo]::InvariantCulture
+  $fmt = 'yyyy-MM-ddTHH:mm:ss'
+  # MAPI 命名属性：PSETID_Meeting 的 GlobalObjectId，PSETID_Appointment 的序号 / 起止 / 是否周期 / 系列起止日
+  $propGid = 'http://schemas.microsoft.com/mapi/id/{6ED8DA90-450B-101B-98DA-00AA003F1305}/00030102'
+  $propAppt = 'http://schemas.microsoft.com/mapi/id/{00062002-0000-0000-C000-000000000046}/'
   # Restrict 只认系统区域格式的日期（如 de-DE 的 30.11.2026 00:00），所以用当前区域的 'g'
   $filter = "[Start] < '" + $end.ToString('g') + "' AND [End] > '" + $start.ToString('g') + "'"
   $list = New-Object System.Collections.ArrayList
@@ -27,16 +34,67 @@ try {
     [void]$list.Add([ordered]@{
       id = [string]$i.GlobalAppointmentID + '|' + $i.Start.ToString('yyyy-MM-ddTHH:mm')
       subject = [string]$i.Subject
-      start = $i.Start.ToString('yyyy-MM-ddTHH:mm:ss', $inv)
-      end = $i.End.ToString('yyyy-MM-ddTHH:mm:ss', $inv)
+      start = $i.Start.ToString($fmt, $inv)
+      end = $i.End.ToString($fmt, $inv)
       allDay = [bool]$i.AllDayEvent
       busy = [int]$i.BusyStatus
       response = [int]$i.ResponseStatus
       meetingStatus = [int]$i.MeetingStatus
+      gid = [string]$i.GlobalAppointmentID
+      seq = $(try { [int]$i.PropertyAccessor.GetProperty($propAppt + '82010003') } catch { 0 })
     })
     if ($list.Count -ge 3000) { break }
   }
-  [Console]::Out.Write((ConvertTo-Json -InputObject @{ ok = $true; events = @($list) } -Depth 4 -Compress))
+  # 收件箱里还没处理的会议邀请 / 取消邮件：只读属性。不要调用 GetAssociatedAppointment，它会在日历里新建条目。
+  $mails = New-Object System.Collections.ArrayList
+  $hasSeries = $false
+  $mailFilter = "@SQL=""http://schemas.microsoft.com/mapi/proptag/0x001A001F"" LIKE 'IPM.Schedule.Meeting.%'"
+  try {
+    foreach ($msg in $ns.GetDefaultFolder(6).Items.Restrict($mailFilter)) {
+      try {
+        $cls = [string]$msg.MessageClass
+        if ($cls -like 'IPM.Schedule.Meeting.Request*') { $kind = 'request' }
+        elseif ($cls -like 'IPM.Schedule.Meeting.Canceled*') { $kind = 'canceled' }
+        else { continue }
+        $mpa = $msg.PropertyAccessor
+        $mgid = [string]$mpa.BinaryToString($mpa.GetProperty($propGid))
+        # 单次发生项的邀请 / 取消也带“周期”标记，但 id 里有原始日期（字符 32–39）：按单场会议处理
+        $series = [bool]$mpa.GetProperty($propAppt + '8223000B') -and $mgid.Length -ge 40 -and $mgid.Substring(32, 8) -eq '00000000'
+        if ($series) {
+          # 系列只看起止日（ClipStart / ClipEnd，零点），宽一天避免边界
+          $ms = $mpa.GetProperty($propAppt + '82350040')
+          $me = $mpa.GetProperty($propAppt + '82360040').AddDays(1)
+        } else {
+          $ms = $mpa.GetProperty($propAppt + '820D0040')
+          $me = $mpa.GetProperty($propAppt + '820E0040')
+        }
+        if (-not ($ms -lt $end -and $me -gt $start)) { continue }
+        $mseq = 0
+        try { $mseq = [int]$mpa.GetProperty($propAppt + '82010003') } catch {}
+        if ($series -and $kind -eq 'request') { $hasSeries = $true }
+        [void]$mails.Add([ordered]@{
+          kind = $kind
+          subject = [string]$msg.Subject
+          recurring = $series
+          start = $ms.ToString($fmt, $inv)
+          end = $me.ToString($fmt, $inv)
+          gid = $mgid
+          seq = $mseq
+          received = $msg.ReceivedTime.ToString($fmt, $inv)
+        })
+        if ($mails.Count -ge 2000) { break }
+      } catch {}
+    }
+    # 周期邀请没法展开：只标出日历里根本没有这个系列的
+    if ($hasSeries) {
+      $masters = New-Object 'System.Collections.Generic.HashSet[string]'
+      foreach ($a in $cal.Items) { try { [void]$masters.Add(([string]$a.GlobalAppointmentID).ToUpper()) } catch {} }
+      foreach ($mail in $mails) {
+        if ($mail.recurring -and $mail.kind -eq 'request') { $mail.inCalendar = $masters.Contains(([string]$mail.gid).ToUpper()) }
+      }
+    }
+  } catch {}
+  [Console]::Out.Write((ConvertTo-Json -InputObject @{ ok = $true; events = @($list); invites = @($mails) } -Depth 4 -Compress))
 } catch {
   [Console]::Out.Write((ConvertTo-Json -InputObject @{ ok = $false; error = $_.Exception.Message } -Compress))
 }
@@ -62,7 +120,8 @@ function readEvents(startKey, endKey) {
   if (!(span >= 0 && span <= MAX_DAYS)) {
     return Promise.resolve({ ok: false, error: `一次最多读取 ${MAX_DAYS} 天。` });
   }
-  const encoded = Buffer.from(buildScript(startKey, addDays(endKey, 1)), 'utf16le').toString('base64');
+  const endExclusiveKey = addDays(endKey, 1);
+  const encoded = Buffer.from(buildScript(startKey, endExclusiveKey), 'utf16le').toString('base64');
 
   return new Promise((resolve) => {
     let out = '';
@@ -107,9 +166,19 @@ function readEvents(startKey, endKey) {
       try {
         const parsed = JSON.parse(out.trim().replace(/^﻿/, ''));
         if (parsed.ok) {
-          const events = Array.isArray(parsed.events) ? parsed.events : [];
-          log.info('outlook', 'Read calendar', { startKey, endKey, count: events.length });
-          finish({ ok: true, events });
+          const calendar = Array.isArray(parsed.events) ? parsed.events : [];
+          const invites = Array.isArray(parsed.invites) ? parsed.invites : [];
+          const { events, unresolvedInvites } = mergeInvites(calendar, invites, startKey, endExclusiveKey);
+          log.info('outlook', 'Read calendar', {
+            startKey,
+            endKey,
+            calendar: calendar.length,
+            invites: invites.length,
+            fromInvites: events.filter((e) => e.invite === 'new').length,
+            canceledByMail: events.filter((e) => e.invite === 'canceled').length,
+            unresolvedInvites: unresolvedInvites.length,
+          });
+          finish({ ok: true, events, unresolvedInvites });
         } else {
           log.warn('outlook', 'Outlook COM failed', { error: parsed.error });
           finish({

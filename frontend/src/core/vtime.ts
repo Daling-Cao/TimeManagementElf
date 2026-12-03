@@ -152,6 +152,8 @@ export interface SkippedMeeting {
   time: string;
   subject: string;
   reason: SkipReason;
+  /** 日历里还在，是收件箱里的取消邮件把它取消的 */
+  canceledByMail?: boolean;
 }
 
 export interface MeetingRow {
@@ -160,6 +162,8 @@ export interface MeetingRow {
   subject: string;
   minutes: number;
   match: MeetingMatch;
+  /** 没答复的会议邀请（日历里还没有，按收件箱里的邀请算） */
+  invite?: boolean;
 }
 
 export interface VtimeSummary {
@@ -248,7 +252,15 @@ export function summarize(
     const reason = skipReason(e);
     if (reason) {
       const date = dateKeyOf(start);
-      if (daySet.has(date)) skipped.push({ date, time: `${hhmm(start)}-${hhmm(end)}`, subject: e.subject, reason });
+      if (daySet.has(date)) {
+        skipped.push({
+          date,
+          time: `${hhmm(start)}-${hhmm(end)}`,
+          subject: e.subject,
+          reason,
+          canceledByMail: e.invite === 'canceled' || undefined,
+        });
+      }
       continue;
     }
     const match = classifyMeeting(e.subject, overrides);
@@ -263,7 +275,7 @@ export function summarize(
       const minutes = Math.round(ms / MIN);
       const full = Math.round((b - a) / MIN);
       const time = `${hhmm(a)}-${hhmm(b)}`;
-      meetings.push({ date, time, subject: e.subject, minutes, match });
+      meetings.push({ date, time, subject: e.subject, minutes, match, invite: e.invite === 'new' || undefined });
       add(match.category, date, minutes, {
         source: 'meeting',
         title: e.subject,

@@ -27,7 +27,7 @@ const LOCAL_REFRESH_MS = 30_000;
 type OutlookState =
   | { status: 'unavailable' }
   | { status: 'loading'; events: OutlookEvent[] }
-  | { status: 'ok'; events: OutlookEvent[]; at: number }
+  | { status: 'ok'; events: OutlookEvent[]; at: number; unresolvedInvites: string[] }
   | { status: 'error'; events: OutlookEvent[]; error: string };
 
 function readRounding(): RoundingMode {
@@ -88,7 +88,7 @@ export default function VtimePage() {
     const res = await api.getEvents(weekStart, addDays(weekStart, 6));
     setOutlook(prev =>
       res.ok
-        ? { status: 'ok', events: res.events, at: Date.now() }
+        ? { status: 'ok', events: res.events, at: Date.now(), unresolvedInvites: res.unresolvedInvites || [] }
         : { status: 'error', events: 'events' in prev ? prev.events : [], error: res.error },
     );
   }, [weekStart]);
@@ -226,6 +226,24 @@ export default function VtimePage() {
             {outlook.status === 'error' && <span style={{ color: 'var(--tm-danger)' }}>{outlook.error}</span>}
             {' '}点格子复制小时数，再到 vtime 里粘贴。会议重叠的时间只算一次，番茄钟和会议重叠的部分算给会议。
           </p>
+
+          {outlook.status === 'ok' && outlook.unresolvedInvites.length > 0 && (
+            <p
+              role="alert"
+              style={{
+                fontSize: 13,
+                color: 'var(--tm-danger-strong)',
+                background: 'var(--tm-danger-soft)',
+                border: '1px solid var(--tm-danger-border)',
+                borderRadius: 'var(--tm-r-md)',
+                padding: '8px 12px',
+                margin: '0 0 12px',
+              }}
+            >
+              📨 收件箱里有没答复的周期会议邀请，日历里还没有这个系列，这里算不进去：
+              {outlook.unresolvedInvites.join('、')}。在 Outlook 里答复（接受 / 暂定）后再点 🔄 刷新 Outlook。
+            </p>
+          )}
 
           {rows.length === 0 ? (
             <div style={{ padding: 32, textAlign: 'center', color: 'var(--tm-muted)' }}>这一周还没有可以记到 vtime 的时间。</div>
@@ -367,7 +385,17 @@ export default function VtimePage() {
                       <td style={{ padding: '4px 8px', fontFamily: 'var(--tm-font-num)', whiteSpace: 'nowrap', color: 'var(--tm-text-2)' }}>
                         {weekdayLabel(m.date)} {m.date.slice(5)} {m.time}
                       </td>
-                      <td style={{ padding: '4px 8px', color: 'var(--tm-text)' }}>{m.subject}</td>
+                      <td style={{ padding: '4px 8px', color: 'var(--tm-text)' }}>
+                        {m.subject}
+                        {m.invite && (
+                          <span
+                            title="还没答复的会议邀请：日历里还没有，按收件箱里的邀请算"
+                            style={{ marginLeft: 6, fontSize: 12, color: 'var(--tm-muted)', whiteSpace: 'nowrap' }}
+                          >
+                            📨 未答复
+                          </span>
+                        )}
+                      </td>
                       <td style={{ padding: '4px 8px', fontFamily: 'var(--tm-font-num)', whiteSpace: 'nowrap', color: 'var(--tm-text-2)' }}>{formatHm(m.minutes)}</td>
                       <td style={{ padding: '4px 8px' }}>
                         <select
@@ -398,7 +426,7 @@ export default function VtimePage() {
               <div key={i} style={{ display: 'flex', gap: 10, fontSize: 13, color: 'var(--tm-muted)', padding: '3px 0' }}>
                 <span style={{ fontFamily: 'var(--tm-font-num)', minWidth: 150 }}>{weekdayLabel(s.date)} {s.date.slice(5)} {s.time}</span>
                 <span style={{ flex: 1 }}>{s.subject}</span>
-                <span>{SKIP_LABELS[s.reason]}</span>
+                <span>{SKIP_LABELS[s.reason]}{s.canceledByMail && '（取消邮件）'}</span>
               </div>
             ))}
           </details>

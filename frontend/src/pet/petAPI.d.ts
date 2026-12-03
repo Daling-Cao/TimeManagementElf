@@ -214,11 +214,24 @@ export interface OutlookEvent {
   response: number;
   /** OlMeetingStatus: 5 / 7 = canceled */
   meetingStatus: number;
+  /** 来自收件箱里没处理的会议邮件：'new' = 没答复的邀请（日历里还没有），'canceled' = 取消邮件把它取消了 */
+  invite?: 'new' | 'canceled';
 }
 
 export interface OutlookAPI {
   /** 读取 [startKey, endKey]（含两端，YYYY-MM-DD）之间的日历条目，最多 62 天。 */
-  getEvents: (startKey: string, endKey: string) => Promise<{ ok: true; events: OutlookEvent[] } | { ok: false; error: string }>;
+  getEvents: (
+    startKey: string,
+    endKey: string,
+  ) => Promise<
+    | {
+        ok: true;
+        events: OutlookEvent[];
+        /** 没答复、日历里也没有的周期会议邀请的标题（没法展开，不计入） */
+        unresolvedInvites?: string[];
+      }
+    | { ok: false; error: string }
+  >;
 }
 
 declare global {
