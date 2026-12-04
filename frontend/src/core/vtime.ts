@@ -5,6 +5,7 @@
 // - 会议按开始时间排序，同一天里已经被前面会议占用的时段不重复计（重叠只算一次）。
 // - 番茄钟按任务类型归类；和会议重叠的那部分时间从番茄钟里扣掉（会议优先）。
 // - 拒绝 / 已取消 / “空闲” / 全天的日历条目不计。
+// - 用户手动标成“不计入”的会议（按标题）不计时，也不占时段，和它重叠的会议照常算。
 import type { OutlookEvent } from '../pet/petAPI';
 import { readStoredList } from './services/storedList';
 import { isKnownTaskType } from './taskTypes';
@@ -26,6 +27,8 @@ export const MEETING_FALLBACK: VtimeCategory = '04_Meetings';
 
 /** 用户手动给某个会议标题指定的分类（同名的周期会议一起生效）。 */
 const OVERRIDES_KEY = 'vtimeMeetingOverrides';
+/** 手动指定里表示“不计入”的值（不是任务类型名）。 */
+export const MEETING_IGNORED = '__ignore__';
 
 export function normalizeSubject(subject: string): string {
   return subject.trim().replace(/\s+/g, ' ').toLowerCase();
@@ -70,10 +73,11 @@ export function renameMeetingOverrideCategory(from: string, to: string): void {
   }
 }
 
-export type MeetingMatch = { category: string; how: 'override' | 'rule' | 'fallback' };
+export type MeetingMatch = { category: string; how: 'override' | 'rule' | 'fallback' | 'ignored' };
 
 export function classifyMeeting(subject: string, overrides: Record<string, string>): MeetingMatch {
   const override = overrides[normalizeSubject(subject)];
+  if (override === MEETING_IGNORED) return { category: '', how: 'ignored' };
   if (override && isKnownTaskType(override)) return { category: override, how: 'override' };
   for (const rule of MEETING_RULES) {
     if (rule.patterns.some(p => p.test(subject))) return { category: rule.category, how: 'rule' };
@@ -269,12 +273,17 @@ export function summarize(
       const a = Math.max(start, d0);
       const b = Math.min(end, d1);
       if (b <= a) continue;
+      const time = `${hhmm(a)}-${hhmm(b)}`;
+      // 不计入：只列出来（好改回去），不计时也不占时段
+      if (match.how === 'ignored') {
+        meetings.push({ date, time, subject: e.subject, minutes: 0, match, invite: e.invite === 'new' || undefined });
+        continue;
+      }
       const covered = coveredByDay.get(date) || [];
       const ms = uncoveredLength([a, b], covered);
       coveredByDay.set(date, addCovered(covered, [a, b]));
       const minutes = Math.round(ms / MIN);
       const full = Math.round((b - a) / MIN);
-      const time = `${hhmm(a)}-${hhmm(b)}`;
       meetings.push({ date, time, subject: e.subject, minutes, match, invite: e.invite === 'new' || undefined });
       add(match.category, date, minutes, {
         source: 'meeting',

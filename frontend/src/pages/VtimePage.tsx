@@ -10,6 +10,7 @@ import {
   formatHm,
   formatHours,
   loadMeetingOverrides,
+  MEETING_IGNORED,
   mondayOf,
   readSessions,
   readTaskIndex,
@@ -392,13 +393,19 @@ export default function VtimePage() {
               📅 本周会议的分类{fallbackCount > 0 && <span style={{ color: 'var(--tm-danger)' }}>（{fallbackCount} 个未匹配规则，暂记为 04_Meetings）</span>}
             </h3>
             <p style={{ fontSize: 13, color: 'var(--tm-muted)', margin: '0 0 10px' }}>
-              改了分类会记住这个会议标题，以后同名的会议都按它算。
+              改了分类会记住这个会议标题，以后同名的会议都按它算。选“🚫 不计入”的会议不计时，也不占时段。
             </p>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 13 }}>
                 <tbody>
                   {summary.meetings.map((m, i) => (
-                    <tr key={i} style={{ background: m.match.how === 'fallback' ? 'var(--tm-danger-soft)' : undefined }}>
+                    <tr
+                      key={i}
+                      style={{
+                        background: m.match.how === 'fallback' ? 'var(--tm-danger-soft)' : undefined,
+                        opacity: m.match.how === 'ignored' ? 0.55 : undefined,
+                      }}
+                    >
                       <td style={{ padding: '4px 8px', fontFamily: 'var(--tm-font-num)', whiteSpace: 'nowrap', color: 'var(--tm-text-2)' }}>
                         {weekdayLabel(m.date)} {m.date.slice(5)} {m.time}
                       </td>
@@ -413,17 +420,24 @@ export default function VtimePage() {
                           </span>
                         )}
                       </td>
-                      <td style={{ padding: '4px 8px', fontFamily: 'var(--tm-font-num)', whiteSpace: 'nowrap', color: 'var(--tm-text-2)' }}>{formatHm(m.minutes)}</td>
+                      <td style={{ padding: '4px 8px', fontFamily: 'var(--tm-font-num)', whiteSpace: 'nowrap', color: 'var(--tm-text-2)' }}>
+                        {m.match.how === 'ignored' ? '不计' : formatHm(m.minutes)}
+                      </td>
                       <td style={{ padding: '4px 8px' }}>
                         <select
-                          value={m.match.how === 'override' ? m.match.category : '__rule'}
+                          value={m.match.how === 'override' ? m.match.category : m.match.how === 'ignored' ? MEETING_IGNORED : '__rule'}
                           onChange={(e) => changeMeetingCategory(m.subject, e.target.value)}
                           style={{ ...smallBtn, padding: '3px 6px', fontSize: 12 }}
                         >
                           <option value="__rule">
-                            {m.match.how === 'fallback' ? `默认：${m.match.category}` : m.match.how === 'override' ? '按规则（取消手动指定）' : `按规则：${m.match.category}`}
+                            {m.match.how === 'fallback'
+                              ? `默认：${m.match.category}`
+                              : m.match.how === 'rule'
+                                ? `按规则：${m.match.category}`
+                                : '按规则（取消手动指定）'}
                           </option>
                           {taskTypes.map(c => <option key={c} value={c}>{c}</option>)}
+                          <option value={MEETING_IGNORED}>🚫 不计入</option>
                         </select>
                       </td>
                     </tr>
