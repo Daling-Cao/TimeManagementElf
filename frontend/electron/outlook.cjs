@@ -8,6 +8,9 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_DAYS = 62;
 const TIMEOUT_MS = 60_000;
 const MAX_OUTPUT = 10 * 1024 * 1024;
+// 后台 Outlook 连服务器最多等多久，连上后再给同步留多久
+const SYNC_CONNECT_MS = 15_000;
+const SYNC_SETTLE_MS = 4_000;
 
 function buildScript(startKey, endExclusiveKey) {
   return `
@@ -18,6 +21,20 @@ try {
   $end = [datetime]::ParseExact('${endExclusiveKey}', 'yyyy-MM-dd', [cultureinfo]::InvariantCulture)
   $outlook = New-Object -ComObject Outlook.Application
   $ns = $outlook.GetNamespace('MAPI')
+  # 经 COM 在后台启动的经典版 Outlook 停在“缓存 · 已断开”（ExchangeConnectionMode 400），
+  # 不会自己同步：本地缓存一直是旧的，新版 Outlook / 手机上删掉或改过的会议都看不到。
+  # 发送/接收一次让它连上服务器，再等几秒让改动下来；没等到的下次刷新（5 分钟后）也会读到。
+  $connected = $true
+  try {
+    $mode = [int]$ns.ExchangeConnectionMode
+    if ($mode -gt 0 -and $mode -lt 500) {
+      $ns.SendAndReceive($false)
+      $sw = [Diagnostics.Stopwatch]::StartNew()
+      while ([int]$ns.ExchangeConnectionMode -lt 500 -and $sw.ElapsedMilliseconds -lt ${SYNC_CONNECT_MS}) { Start-Sleep -Milliseconds 250 }
+      $connected = [int]$ns.ExchangeConnectionMode -ge 500
+      if ($connected) { Start-Sleep -Milliseconds ${SYNC_SETTLE_MS} }
+    }
+  } catch {}
   $cal = $ns.GetDefaultFolder(9)
   $items = $cal.Items
   $items.IncludeRecurrences = $true
@@ -94,7 +111,7 @@ try {
       }
     }
   } catch {}
-  [Console]::Out.Write((ConvertTo-Json -InputObject @{ ok = $true; events = @($list); invites = @($mails) } -Depth 4 -Compress))
+  [Console]::Out.Write((ConvertTo-Json -InputObject @{ ok = $true; connected = $connected; events = @($list); invites = @($mails) } -Depth 4 -Compress))
 } catch {
   [Console]::Out.Write((ConvertTo-Json -InputObject @{ ok = $false; error = $_.Exception.Message } -Compress))
 }
@@ -177,8 +194,9 @@ function readEvents(startKey, endKey) {
             fromInvites: events.filter((e) => e.invite === 'new').length,
             canceledByMail: events.filter((e) => e.invite === 'canceled').length,
             unresolvedInvites: unresolvedInvites.length,
+            connected: parsed.connected !== false,
           });
-          finish({ ok: true, events, unresolvedInvites });
+          finish({ ok: true, events, unresolvedInvites, connected: parsed.connected !== false });
         } else {
           log.warn('outlook', 'Outlook COM failed', { error: parsed.error });
           finish({

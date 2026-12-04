@@ -27,7 +27,7 @@ const LOCAL_REFRESH_MS = 30_000;
 type OutlookState =
   | { status: 'unavailable' }
   | { status: 'loading'; events: OutlookEvent[] }
-  | { status: 'ok'; events: OutlookEvent[]; at: number; unresolvedInvites: string[] }
+  | { status: 'ok'; events: OutlookEvent[]; at: number; unresolvedInvites: string[]; connected: boolean }
   | { status: 'error'; events: OutlookEvent[]; error: string };
 
 function readRounding(): RoundingMode {
@@ -88,7 +88,7 @@ export default function VtimePage() {
     const res = await api.getEvents(weekStart, addDays(weekStart, 6));
     setOutlook(prev =>
       res.ok
-        ? { status: 'ok', events: res.events, at: Date.now(), unresolvedInvites: res.unresolvedInvites || [] }
+        ? { status: 'ok', events: res.events, at: Date.now(), unresolvedInvites: res.unresolvedInvites || [], connected: res.connected !== false }
         : { status: 'error', events: 'events' in prev ? prev.events : [], error: res.error },
     );
   }, [weekStart]);
@@ -226,6 +226,23 @@ export default function VtimePage() {
             {outlook.status === 'error' && <span style={{ color: 'var(--tm-danger)' }}>{outlook.error}</span>}
             {' '}点格子复制小时数，再到 vtime 里粘贴。会议重叠的时间只算一次，番茄钟和会议重叠的部分算给会议。
           </p>
+
+          {outlook.status === 'ok' && !outlook.connected && (
+            <p
+              role="alert"
+              style={{
+                fontSize: 13,
+                color: 'var(--tm-danger-strong)',
+                background: 'var(--tm-danger-soft)',
+                border: '1px solid var(--tm-danger-border)',
+                borderRadius: 'var(--tm-r-md)',
+                padding: '8px 12px',
+                margin: '0 0 12px',
+              }}
+            >
+              ⚠️ 经典版 Outlook 没连上服务器，读到的是本机旧的缓存：在新版 Outlook 或手机上删掉、改过的会议可能还在。稍后再点 🔄 刷新 Outlook。
+            </p>
+          )}
 
           {outlook.status === 'ok' && outlook.unresolvedInvites.length > 0 && (
             <p

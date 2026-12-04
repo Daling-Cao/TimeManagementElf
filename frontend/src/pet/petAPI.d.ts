@@ -229,6 +229,8 @@ export interface OutlookAPI {
         events: OutlookEvent[];
         /** 没答复、日历里也没有的周期会议邀请的标题（没法展开，不计入） */
         unresolvedInvites?: string[];
+        /** false：经典版 Outlook 没连上服务器，日历可能是旧的 */
+        connected?: boolean;
       }
     | { ok: false; error: string }
   >;
