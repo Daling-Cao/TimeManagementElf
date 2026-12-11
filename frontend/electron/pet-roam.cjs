@@ -871,10 +871,11 @@ function setDragging(active) {
     }
     // 拖拽时猫回到窗口正中（跟着鼠标走）
     E.offset = { x: 0, y: 0 };
-    publish({});
     E.jump = null;
     E.hop = null;
-    E.rot = E.tease ? 0 : E.rot;
+    // 被拎起来的猫总是正着的（不再贴墙 / 倒挂）；松手后落到最近的表面时再按表面转
+    E.rot = 0;
+    publish({});
     schedule();
     return;
   }

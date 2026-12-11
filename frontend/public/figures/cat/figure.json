@@ -12,9 +12,10 @@
     "idle": { "name": "闲置", "files": { "l": "idle.gif" }, "motion": "breathe" },
     "focus": { "name": "专注", "files": { "l": "focus.gif" }, "motion": "bob" },
     "celebrate": { "name": "庆祝", "files": { "l": "celebrate.gif" }, "motion": "cheer" },
-    "play": { "name": "调皮", "files": { "l": "play.gif" }, "motion": "hop" }
+    "play": { "name": "调皮", "files": { "l": "play.gif" }, "motion": "hop" },
+    "drag": { "name": "被拎起来", "files": { "l": "drag.gif" }, "motion": "none" }
   },
-  "slots": {},
+  "slots": { "drag": ["drag"] },
   "behavior": {
     "idle": ["idle"],
     "focus": ["focus"],

@@ -11,5 +11,7 @@ test('cat figure is already clean', () => {
   const files = new Set(fs.readdirSync(dir));
   assert.deepStrictEqual(cleanFigure(json, { files }), json);
   assert.equal(json.id, 'cat');
-  assert.equal(Object.keys(json.actions).length, 4);
+  assert.deepEqual(Object.keys(json.actions), ['idle', 'focus', 'celebrate', 'play', 'drag']);
+  // 被拖着时有专门的「被拎起来」动作，不显示睡觉的闲置图
+  assert.deepEqual(json.slots.drag, ['drag']);
 });

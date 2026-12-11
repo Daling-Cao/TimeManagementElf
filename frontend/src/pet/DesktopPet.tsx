@@ -195,6 +195,8 @@ const DesktopPet = () => {
   // 自由活动引擎（主进程）发来的动作
   const [motion, setMotion] = useState<PetMotionMessage | null>(null);
   const angle = useRef(0);
+  // 猫在窗口里被平移了多少（窗口被限制在一块屏里时，见 pet-roam.cjs place()），拖拽要用
+  const catShift = useRef({ x: 0, y: 0 });
   const [toast, setToast] = useState('');
   const toastTimer = useRef<number | undefined>(undefined);
   const [eating, setEating] = useState<Eating | null>(null);
@@ -350,6 +352,7 @@ const DesktopPet = () => {
       const { fig: f } = live.current;
       if (data.type === 'motion') {
         angle.current = shortestAngle(angle.current, data.rot);
+        catShift.current = { x: data.ox ?? 0, y: data.oy ?? 0 };
         setMotion(data);
       } else if (data.type === 'toast') {
         showToast(data.text);
@@ -456,9 +459,12 @@ const DesktopPet = () => {
   const handleMouseDown = useCallback(
     (e: React.MouseEvent) => {
       if (e.button !== 0) return;
+      // 一开始拖，主进程就把猫移回窗口正中（平移清零）。抓取点要按猫算，不按窗口算，
+      // 否则贴边时猫会突然跳开鼠标（比如在屏幕右下角时往左上跳）。
+      const shift = catShift.current;
       grab.current = {
-        offsetX: e.clientX,
-        offsetY: e.clientY,
+        offsetX: e.clientX - shift.x,
+        offsetY: e.clientY - shift.y,
         startX: e.screenX,
         startY: e.screenY,
         moved: false,
@@ -545,7 +551,8 @@ const DesktopPet = () => {
     // 情境映射了动作就直接播放它；多段动作（起跳 → 空中 → 落地）是主进程按阶段（motion.phase）
     // 依次切换，所以 GIF 会自然连播。没有映射的情境按 figure-slots.json 的 fallback 往下找，
     // 都没有就用当前动作 + CSS 动效（摇摆 / 跑 / 跳 / 咀嚼 …）凑出来。
-    let teaseMotion = '';
+    // 情境自带的 CSS 动效（逗猫的扭屁股 / 拨弄，被拎起来时晃荡），优先于动作自己的动效
+    let cssMotion = '';
     // 醒着的情境没有动作时：先用 sit / fidget / teasewatch，再不行用「调皮」（睁着眼），
     // 别用闲置——内置猫和大多数角色的闲置都是睡觉。
     const awake = () => awakeFallback(fig, REGISTRY, rand);
@@ -565,7 +572,16 @@ const DesktopPet = () => {
         found = awake();
         usedAwakeFallback = true;
       }
-    } else if (dragged) found = slot('drag');
+    } else if (dragged) {
+      // 被拎起来：没有专门的动作就用醒着的动作（坐着 / 调皮），别用睡觉的闲置图；
+      // 动作本身不带动效时整个身子跟着鼠标晃荡
+      found = slot('drag');
+      if (!found) {
+        found = awake();
+        usedAwakeFallback = true;
+      }
+      if (!found || actionMotion(fig, found) === 'none' || usedAwakeFallback) cssMotion = 'dangle';
+    }
     else if (phase) found = slot(phase);
     else if (walking) {
       found = (climbing ? direct('climb') : null) ?? slot(running ? 'run' : 'walk');
@@ -573,13 +589,13 @@ const DesktopPet = () => {
       found = direct('teasecrouch');
       if (!found) {
         found = slot('teasecrouch');
-        teaseMotion = 'wiggle';
+        cssMotion = 'wiggle';
       }
     } else if (teaseAct === 'paw') {
       found = direct('teasepaw');
       if (!found) {
         found = slot('teasepaw');
-        teaseMotion = 'paw';
+        cssMotion = 'paw';
         showPaw = true;
       }
     } else if (watching) found = slot('teasewatch');
@@ -591,14 +607,14 @@ const DesktopPet = () => {
 
     if (found) {
       actionId = found;
-      motionName = teaseMotion || (usedAwakeFallback && eatNow ? 'munch' : actionMotion(fig, found));
+      motionName = cssMotion || (usedAwakeFallback && eatNow ? 'munch' : actionMotion(fig, found));
     } else {
       if (usedAwakeFallback && ambientSleeps && hasActionFile(fig, 'play')) {
         actionId = 'play';
         motionName = actionMotion(fig, actionId);
       }
-      if (teaseMotion) {
-        motionName = teaseMotion;
+      if (cssMotion) {
+        motionName = cssMotion;
       } else if (eatNow) {
         showFood = eatNow.food;
         motionName = 'munch';

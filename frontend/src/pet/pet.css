@@ -134,6 +134,24 @@ body,
 .pet--dragging .pet-cat-wrap {
   animation: none;
 }
+/* 被拎起来：以头顶为轴来回晃荡，地上的影子去掉 */
+.pet--m-dangle .pet-cat-wrap,
+.pet--dragging.pet--m-dangle .pet-cat-wrap {
+  transform-origin: 50% 8%;
+  animation: dangle 1.1s ease-in-out infinite;
+}
+.pet--m-dangle .pet-shadow {
+  opacity: 0;
+}
+@keyframes dangle {
+  0%,
+  100% {
+    transform: rotate(-7deg);
+  }
+  50% {
+    transform: rotate(7deg);
+  }
+}
 
 @keyframes wiggle {
   0%,

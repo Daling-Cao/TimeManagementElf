@@ -213,6 +213,47 @@
           "................"
         ]
       ]
+    },
+    "drag": {
+      "fps": 3,
+      "frames": [
+        [
+          "....KK....KK....",
+          "...KOOKKKKOOK...",
+          "...KOOOOOOOOK...",
+          "...KOEOOOOEOK...",
+          "...KOOOPPOOOK...",
+          "....KOOWWOOK....",
+          "...KWKOOOOKWK...",
+          "...KWKOOOOKWK...",
+          "....KOOOOOOK....",
+          "....KODDDDOK....",
+          "....KOOOOOOK....",
+          "....KOOOOOOKK...",
+          "....KWKKKKWKOK..",
+          "....KWK..KWKOK..",
+          ".....K....K.KOK.",
+          ".............KK."
+        ],
+        [
+          "....KK....KK....",
+          "...KOOKKKKOOK...",
+          "...KOOOOOOOOK...",
+          "...KOEOOOOEOK...",
+          "...KOOOPPOOOK...",
+          "....KOOWWOOK....",
+          "....KOOOOOOK....",
+          "...KWKOOOOKWK...",
+          "...KWKOOOOKWK...",
+          "....KODDDDOK....",
+          "....KOOOOOOK....",
+          "...KKOOOOOOK....",
+          "..KOKWKKKKWK....",
+          "..KOKWK..KWK....",
+          ".KOK.K....K.....",
+          ".KK............."
+        ]
+      ]
     }
   }
 }
