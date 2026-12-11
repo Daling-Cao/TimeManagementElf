@@ -195,8 +195,6 @@ const DesktopPet = () => {
   // 自由活动引擎（主进程）发来的动作
   const [motion, setMotion] = useState<PetMotionMessage | null>(null);
   const angle = useRef(0);
-  // 猫在窗口里被平移了多少（窗口被限制在一块屏里时，见 pet-roam.cjs place()），拖拽要用
-  const catShift = useRef({ x: 0, y: 0 });
   const [toast, setToast] = useState('');
   const toastTimer = useRef<number | undefined>(undefined);
   const [eating, setEating] = useState<Eating | null>(null);
@@ -352,7 +350,6 @@ const DesktopPet = () => {
       const { fig: f } = live.current;
       if (data.type === 'motion') {
         angle.current = shortestAngle(angle.current, data.rot);
-        catShift.current = { x: data.ox ?? 0, y: data.oy ?? 0 };
         setMotion(data);
       } else if (data.type === 'toast') {
         showToast(data.text);
@@ -422,49 +419,49 @@ const DesktopPet = () => {
   }, [playTransient, stopTransient, showToast, reloadFood]);
 
   // ---- drag + click --------------------------------------------------------
+  // 只用来判断「是拖还是点」；拖动时窗口由主进程按系统光标移动（electron/pet-drag.cjs），
+  // 页面的 screenX 在窗口移动时会有偏差，用它挪窗口猫会慢慢偏离鼠标。
   const grab = useRef({
-    offsetX: 0,
-    offsetY: 0,
     startX: 0,
     startY: 0,
     moved: false,
   });
 
   const handleMouseMove = useCallback((e: MouseEvent) => {
-    const { offsetX, offsetY, startX, startY } = grab.current;
+    const { startX, startY } = grab.current;
     if (
       !grab.current.moved &&
       (Math.abs(e.screenX - startX) > DRAG_THRESHOLD ||
         Math.abs(e.screenY - startY) > DRAG_THRESHOLD)
     ) {
       grab.current.moved = true;
-      // 先告诉主进程“开始拖了”，自由活动引擎才会让出窗口位置
+      // 主进程记下光标抓在猫的哪个位置，然后让窗口跟着光标走，直到松手
       window.petAPI?.dragging(true);
     }
-    if (grab.current.moved) window.petAPI?.move(e.screenX - offsetX, e.screenY - offsetY);
   }, []);
 
-  const handleMouseUp = useCallback(() => {
+  const endGrab = useRef<(click: boolean) => void>(() => {});
+  const handleMouseUp = useCallback(() => endGrab.current(true), []);
+  // 松手没传到页面（切窗口等）时也要结束拖拽，否则猫会一直粘在光标上；这不算点击
+  const handleBlur = useCallback(() => endGrab.current(false), []);
+  endGrab.current = (click: boolean) => {
     window.removeEventListener('mousemove', handleMouseMove);
     window.removeEventListener('mouseup', handleMouseUp);
+    window.removeEventListener('blur', handleBlur);
     setDragging(false);
     if (grab.current.moved) {
       // 松手：小猫吸附到最近的窗口边缘 / 屏幕边缘
       window.petAPI?.dragging(false);
-    } else {
+    } else if (click) {
       window.petAPI?.toggleMain();
     }
-  }, [handleMouseMove]);
+    grab.current.moved = false;
+  };
 
   const handleMouseDown = useCallback(
     (e: React.MouseEvent) => {
       if (e.button !== 0) return;
-      // 一开始拖，主进程就把猫移回窗口正中（平移清零）。抓取点要按猫算，不按窗口算，
-      // 否则贴边时猫会突然跳开鼠标（比如在屏幕右下角时往左上跳）。
-      const shift = catShift.current;
       grab.current = {
-        offsetX: e.clientX - shift.x,
-        offsetY: e.clientY - shift.y,
         startX: e.screenX,
         startY: e.screenY,
         moved: false,
@@ -472,8 +469,9 @@ const DesktopPet = () => {
       setDragging(true);
       window.addEventListener('mousemove', handleMouseMove);
       window.addEventListener('mouseup', handleMouseUp);
+      window.addEventListener('blur', handleBlur);
     },
-    [handleMouseMove, handleMouseUp],
+    [handleMouseMove, handleMouseUp, handleBlur],
   );
 
   const handleContextMenu = useCallback((e: React.MouseEvent) => {

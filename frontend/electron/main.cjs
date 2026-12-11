@@ -1031,10 +1031,6 @@ function showPetMenu() {
   });
 }
 
-ipcMain.on('pet:move', (_event, x, y) => {
-  log.debug('ipc', 'pet:move', { x, y });
-  if (petWindow) petWindow.setPosition(Math.round(x), Math.round(y));
-});
 ipcMain.on('pet:drag', (_event, active) => roam.setDragging(!!active));
 ipcMain.on('pet:cat-size', (_event, px) => roam.setCatSize(Number(px)));
 ipcMain.on('main:toggle', toggleMainWindow);

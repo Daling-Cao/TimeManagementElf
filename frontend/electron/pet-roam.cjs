@@ -13,6 +13,7 @@ const { screen } = require('electron');
 const tracker = require('./win-tracker.cjs');
 const toy = require('./tease-toy.cjs');
 const log = require('./logger.cjs');
+const { grabFor, dragBounds } = require('./pet-drag.cjs');
 
 const NORMALS = { 0: [0, -1], 90: [1, 0], 180: [0, 1], 270: [-1, 0] };
 const WALK_SPEED = 70; // px/s
@@ -37,6 +38,7 @@ const E = {
   fidgetAt: 0,
   focus: false,
   dragging: false,
+  grab: null, // 拖拽时光标相对猫中心的位置 + 窗口大小（见 pet-drag.cjs）
   tease: false,
   holdUntil: 0,
   catSize: 150,
@@ -729,7 +731,7 @@ function publish(extra) {
 function tick() {
   E.timer = null;
   const win = E.win;
-  if (!win || win.isDestroyed() || !(E.roam || E.tease || E.commute)) return;
+  if (!win || win.isDestroyed() || !(E.roam || E.tease || E.commute || E.dragging)) return;
   const now = Date.now();
   const dt = clamp((now - E.last) / 1000, 0.001, 0.1);
   E.last = now;
@@ -739,8 +741,7 @@ function tick() {
 
   try {
     if (E.dragging) {
-      E.cx = b.x + b.width / 2;
-      E.cy = b.y + b.height / 2;
+      followCursor();
       publish({});
     } else {
       let extra;
@@ -760,7 +761,7 @@ function tick() {
 }
 
 function schedule() {
-  if (E.timer || !(E.roam || E.tease || E.commute)) return;
+  if (E.timer || !(E.roam || E.tease || E.commute || E.dragging)) return;
   const fast = E.tease || E.mode === 'jump' || E.dragging || !!E.commute;
   E.timer = setTimeout(tick, fast ? 16 : 33);
   E.last = E.last || Date.now();
@@ -856,6 +857,19 @@ function setFocus(active) {
   if (E.focus && E.tease) stopTease();
 }
 
+/** 拖拽中：窗口放到光标处（猫中心 = 光标 − 抓取点）。 */
+function followCursor() {
+  if (!E.grab || !E.win || E.win.isDestroyed()) return;
+  const b = dragBounds(screen.getCursorScreenPoint(), E.grab);
+  E.w = b.width;
+  E.h = b.height;
+  E.cx = b.x + b.width / 2;
+  E.cy = b.y + b.height / 2;
+  if (b.x === E.lastPlace.x && b.y === E.lastPlace.y) return;
+  E.lastPlace = { x: b.x, y: b.y };
+  E.win.setBounds(b);
+}
+
 function setDragging(active) {
   active = !!active;
   if (active === E.dragging) return;
@@ -869,8 +883,11 @@ function setDragging(active) {
       E.mode = 'surface';
       c.onArrive();
     }
-    // 拖拽时猫回到窗口正中（跟着鼠标走）
+    // 记下光标抓在猫身上的哪个位置，之后窗口跟着系统光标走（见 pet-drag.cjs）；
+    // 拖拽时猫回到窗口正中
+    E.grab = grabFor(E.win.getBounds(), E.offset, screen.getCursorScreenPoint());
     E.offset = { x: 0, y: 0 };
+    followCursor();
     E.jump = null;
     E.hop = null;
     // 被拎起来的猫总是正着的（不再贴墙 / 倒挂）；松手后落到最近的表面时再按表面转
@@ -879,6 +896,7 @@ function setDragging(active) {
     schedule();
     return;
   }
+  E.grab = null;
   syncCenter();
   if (E.tease) return;
   if (E.roam) {

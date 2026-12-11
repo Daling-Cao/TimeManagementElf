@@ -25,7 +25,6 @@ window.addEventListener('unhandledrejection', (event) => {
 // Minimal, safe bridge for both the desktop pet renderer and the main window.
 contextBridge.exposeInMainWorld('petAPI', {
   toggleMain: () => ipcRenderer.send('main:toggle'),
-  move: (x, y) => ipcRenderer.send('pet:move', x, y),
   contextMenu: () => ipcRenderer.send('pet:contextmenu'),
   quit: () => ipcRenderer.send('app:quit'),
   // Main window -> pet state signals.
