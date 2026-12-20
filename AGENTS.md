@@ -115,3 +115,17 @@ The frontend can run as a desktop app whose entry point is a **desktop pet**: a 
 - GitHub: `.github/workflows/release-windows.yml` on `windows-latest`, Node 24. **To release:** bump `version` in `frontend/package.json`, merge to `main`, then `git tag v<version> && git push origin v<version>`. The workflow fails with a clear error if the tag (minus `v`) differs from `package.json` `version`; otherwise it builds and creates a GitHub Release (`softprops/action-gh-release`, built-in `GITHUB_TOKEN`, `contents: write`) with both exes. A manual run (Actions → *Release (Windows)* → *Run workflow*) only builds and uploads the exes as a workflow artifact — no Release.
 - Code signing is **not** set up: the exes are unsigned, so Windows SmartScreen shows “Windows 已保护你的电脑” on first run (users click “更多信息” → “仍要运行”). To sign later, add repo secrets `CSC_LINK` (base64 of the `.pfx`) and `CSC_KEY_PASSWORD`, and uncomment the two lines in the workflow's `env` (remove `CSC_IDENTITY_AUTO_DISCOVERY: 'false'` too).
 - Auto-launch works for both: the installed app has no `PORTABLE_EXECUTABLE_FILE`, so `autoLaunchTarget()` uses `process.execPath` (the stable exe in the install dir); the portable one uses `PORTABLE_EXECUTABLE_FILE`. The NSIS uninstaller does not remove the `Run` registry entry.
+
+## Shared memory across agents (Claude Code, Codex, Antigravity, DeepSeek, …)
+
+This project is worked on by several different AI agents in turn. None of them shares built-in memory with the others, so the project keeps its own memory in plain files. Every agent follows the same routine:
+
+1. **At the start of a session**, read `docs/memory/handoff.md` (current state, next steps, open questions) and `docs/memory/decisions.md` (decisions already made and approaches that failed). Don't redo work or re-propose rejected approaches listed there.
+2. **Before ending a session** (or when the user says they are switching tools), update `docs/memory/handoff.md`: what changed, what is unfinished, what the next agent should do first. Keep it short and replace stale content instead of only appending.
+3. When a real decision is made (architecture, library choice, a dead end worth remembering), add a dated entry to `docs/memory/decisions.md` with the reason. Sign entries with the agent name, e.g. `(Codex)`.
+4. Stable facts about how to build, run and test the project belong in this file (`AGENTS.md`), not in `docs/memory/`.
+
+Other notes:
+- `CLAUDE.md` only imports this file, so Claude Code reads the same rules. Don't add a `GEMINI.md`: Antigravity would prefer it over this file.
+- The root-level reports (`PROJECT_STATUS.md`, `PROJECT_SUMMARY.md`, `IMPLEMENTATION_SUMMARY.md`, `PLAN_COMPLETION_REPORT.md`, `TOMATO_*.md`, …) date from v1.0.0 (Oct 2025) and are historical. Current state lives in `docs/memory/handoff.md` and the code.
+- Design specs and implementation plans go in `docs/superpowers/specs/` and `docs/superpowers/plans/`.

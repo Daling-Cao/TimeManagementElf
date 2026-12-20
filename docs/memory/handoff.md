@@ -1,0 +1,22 @@
+# 交接记录 / Handoff
+
+> 每个 agent 开工前先读这里，收工前更新这里。只写"现在"的状态，过时内容直接改掉。
+> 最后更新：2026-12-20（Antigravity，拉取远端 main 至 `e2d7803` 并删除未追踪旧桌宠主题文件）
+
+## 当前状态
+- 版本：`frontend/package.json` = **1.2.7**，已同步至 `origin/main` **`e2d7803`**（PR #20 骨骼动画原型 `frontend/scripts/rig-proto/`）。
+- 已删除全部 9 项未追踪的旧桌宠主题 / 猫粮文件（`cat-food.cjs`、`pet-actions.json`、`pet-themes.cjs`、`public/themes/`、`catFood.ts`、`PetThemesPage.tsx`、`PixelCat.tsx`、`theme.ts`、`themes.json`），`lint` / `test`（107/107）/ `build` 全部通过。
+- 剩余未提交：`AGENTS.md`（修改）、`CLAUDE.md`、`docs/memory/`，以及未被忽略的 `.claude/worktrees/`（9 个 worktree）。
+
+## 目标 / 下一步
+- [ ] 根据性能/内存审查结果按阶段落地优化（优先：移出打包冗余依赖 + 用 `net.fetch` 替换 AI SDK + 暂停后台高频轮询 + `tomatoStore`/`data-store` I/O 优化）。
+- [ ] 提升性能、减小安装包体积（Daling 的明确目标）。
+- [ ] 可选：将 `.claude/worktrees/` 加入 `.gitignore`，并清理过期构建产物（`release/win-unpacked*`、`dist/` 旧文件）。
+
+## 未解决的问题
+- （暂无）
+
+## 会话日志（最近几条即可，旧的删掉）
+- 2026-12-20 · Antigravity · 拉取远端 `origin/main`（`2c0f586..e2d7803`），删除 9 项无引用的未追踪旧桌宠主题/猫粮文件，`frontend` 的 `lint` / `test`（107/107）/ `build` 全部通过。
+- 2026-12-20 · Antigravity · 完成全项目（Electron / 前端 / 后端 / 体积）内存与性能只读 Code Review：发现 `openai`+`@anthropic-ai/sdk`（~39.25 MB）与前端打包依赖重复（~12.23 MB）可立减 ~51.5 MB；`dist/assets/` 残留 ~810 KB 旧构建；`pet-roam` / `win-tracker` / `keepPetOnTop` 持续后台高频轮询；`data-store.saveHistory()` 全量重写历史日文件；`tomatoStore` 每秒同步写 `localStorage` 且 `pause()` 不停定时器；后端 Prisma 缺二级索引、统计全表聚合、无分页与事务/归属校验。
+- 2026-12-20 · Claude · 建立 `docs/memory/`，在 AGENTS.md 加入跨 agent 记忆规则，新增 `CLAUDE.md`（只导入 AGENTS.md）。
