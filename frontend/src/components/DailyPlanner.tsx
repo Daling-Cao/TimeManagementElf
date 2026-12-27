@@ -454,7 +454,7 @@ const DailyPlanner: React.FC = () => {
                     border: '1px solid var(--tm-border)',
                     borderRadius: 'var(--tm-r-md)',
                     marginBottom: 6,
-                    background: index === 0 ? 'var(--tm-primary-soft)' : 'white',
+                    background: index === 0 ? 'var(--tm-primary-soft)' : 'var(--tm-surface)',
                   }}
                 >
                   <span style={{ width: 20, color: 'var(--tm-muted)', fontSize: 13 }}>{index + 1}.</span>

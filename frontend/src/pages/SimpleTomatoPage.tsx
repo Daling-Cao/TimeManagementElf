@@ -374,7 +374,7 @@ const SimpleTomatoPage: React.FC = () => {
 
           {/* Timer Display：马卡龙主题是圆环，像素主题是方块条，其余是进度条 */}
           <div style={{ textAlign: 'center', marginBottom: '32px' }}>
-            {uiTheme === 'macaron' ? (
+            {uiTheme === 'macaron' || uiTheme === 'nightelf' ? (
               <div style={{ position: 'relative', width: 240, height: 240, margin: '0 auto 8px' }}>
                 <svg className="tm-ring" viewBox="0 0 240 240" width="240" height="240">
                   <circle className="tm-ring-track" cx="120" cy="120" r="104" fill="none" strokeWidth="18" />
@@ -416,7 +416,7 @@ const SimpleTomatoPage: React.FC = () => {
                   <span key={i} className={i < Math.round(progressPercentage / 100 * PIXEL_BLOCKS) ? 'on' : undefined} />
                 ))}
               </div>
-            ) : uiTheme !== 'macaron' && (
+            ) : uiTheme !== 'macaron' && uiTheme !== 'nightelf' && (
               <div style={{
                 width: '100%',
                 height: '8px',
@@ -464,7 +464,7 @@ const SimpleTomatoPage: React.FC = () => {
                         minWidth: '60px',
                         padding: '12px',
                         backgroundColor: selectedDuration === duration ? 'var(--tm-danger)' : 'var(--tm-surface-alt)',
-                        color: selectedDuration === duration ? 'white' : 'var(--tm-text-2)',
+                        color: selectedDuration === duration ? 'var(--tm-on-color)' : 'var(--tm-text-2)',
                         border: 'none',
                         borderRadius: 'var(--tm-r-md)',
                         fontSize: '16px',

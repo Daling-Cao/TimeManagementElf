@@ -11,7 +11,7 @@ const chip = (active: boolean): React.CSSProperties => ({
   padding: '4px 10px',
   borderRadius: 999,
   border: `1px solid ${active ? 'var(--tm-primary)' : 'var(--tm-border-strong)'}`,
-  background: active ? 'var(--tm-primary-soft)' : 'white',
+  background: active ? 'var(--tm-primary-soft)' : 'var(--tm-surface)',
   color: active ? 'var(--tm-primary-strong)' : 'var(--tm-text-2)',
   fontSize: 13,
   cursor: 'pointer',

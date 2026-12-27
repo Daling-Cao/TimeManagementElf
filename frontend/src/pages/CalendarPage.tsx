@@ -400,7 +400,7 @@ const CalendarPage: React.FC = () => {
                     borderRadius: 'var(--tm-r-md)',
                     border: `1px solid ${isSelected ? 'var(--tm-primary)' : isDrop ? 'var(--tm-accent)' : 'var(--tm-border)'}`,
                     boxShadow: isSelected ? '0 0 0 1px var(--tm-primary)' : undefined,
-                    background: isDrop ? 'var(--tm-accent-soft)' : inMonth ? 'white' : 'var(--tm-bg)',
+                    background: isDrop ? 'var(--tm-accent-soft)' : inMonth ? 'var(--tm-surface)' : 'var(--tm-bg)',
                     cursor: 'pointer',
                     minWidth: 0,
                   }}
@@ -417,7 +417,7 @@ const CalendarPage: React.FC = () => {
                         fontSize: 12,
                         fontWeight: isToday ? 700 : 500,
                         background: isToday ? 'var(--tm-primary)' : 'transparent',
-                        color: isToday ? 'white' : inMonth ? 'var(--tm-text)' : 'var(--tm-faint)',
+                        color: isToday ? 'var(--tm-on-color)' : inMonth ? 'var(--tm-text)' : 'var(--tm-faint)',
                       }}
                     >
                       {d.getDate()}
@@ -602,7 +602,7 @@ const CalendarPage: React.FC = () => {
                       borderRadius: 'var(--tm-r-md)',
                       padding: '8px 10px',
                       marginBottom: 8,
-                      background: done ? 'var(--tm-bg)' : 'white',
+                      background: done ? 'var(--tm-bg)' : 'var(--tm-surface)',
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

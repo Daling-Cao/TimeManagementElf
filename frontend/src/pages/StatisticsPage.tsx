@@ -419,8 +419,8 @@ const StatisticsPage: React.FC = () => {
                 onClick={() => setSelectedPeriod(period)}
                 style={{
                   padding: '8px 16px',
-                  backgroundColor: selectedPeriod === period ? 'var(--tm-primary)' : 'white',
-                  color: selectedPeriod === period ? 'white' : 'var(--tm-text-2)',
+                  backgroundColor: selectedPeriod === period ? 'var(--tm-primary)' : 'var(--tm-surface)',
+                  color: selectedPeriod === period ? 'var(--tm-on-color)' : 'var(--tm-text-2)',
                   border: '1px solid var(--tm-border)',
                   borderRadius: 'var(--tm-r-md)',
                   fontSize: '14px',
@@ -691,7 +691,7 @@ const StatisticsPage: React.FC = () => {
                 style={{
                   padding: '6px 12px',
                   backgroundColor: sortBy === 'name' ? 'var(--tm-primary)' : 'var(--tm-surface-alt)',
-                  color: sortBy === 'name' ? 'white' : 'var(--tm-text-2)',
+                  color: sortBy === 'name' ? 'var(--tm-on-color)' : 'var(--tm-text-2)',
                   border: 'none',
                   borderRadius: 'var(--tm-r-md)',
                   fontSize: '12px',
@@ -705,7 +705,7 @@ const StatisticsPage: React.FC = () => {
                 style={{
                   padding: '6px 12px',
                   backgroundColor: sortBy === 'duration' ? 'var(--tm-primary)' : 'var(--tm-surface-alt)',
-                  color: sortBy === 'duration' ? 'white' : 'var(--tm-text-2)',
+                  color: sortBy === 'duration' ? 'var(--tm-on-color)' : 'var(--tm-text-2)',
                   border: 'none',
                   borderRadius: 'var(--tm-r-md)',
                   fontSize: '12px',
@@ -719,7 +719,7 @@ const StatisticsPage: React.FC = () => {
                 style={{
                   padding: '6px 12px',
                   backgroundColor: sortBy === 'sessions' ? 'var(--tm-primary)' : 'var(--tm-surface-alt)',
-                  color: sortBy === 'sessions' ? 'white' : 'var(--tm-text-2)',
+                  color: sortBy === 'sessions' ? 'var(--tm-on-color)' : 'var(--tm-text-2)',
                   border: 'none',
                   borderRadius: 'var(--tm-r-md)',
                   fontSize: '12px',
@@ -753,7 +753,7 @@ const StatisticsPage: React.FC = () => {
                         transition: 'background-color 0.2s'
                       }}
                       onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tm-bg)'}
-                      onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'white'}
+                      onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'var(--tm-surface)'}
                     >
                       <td style={{ padding: '12px', fontSize: '14px', color: 'var(--tm-text)' }}>{task.name}</td>
                       <td style={{ padding: '12px', textAlign: 'center' }}>
@@ -821,7 +821,7 @@ const StatisticsPage: React.FC = () => {
                           transition: 'background-color 0.2s'
                         }}
                         onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tm-bg)'}
-                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'white'}
+                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'var(--tm-surface)'}
                       >
                         <td style={{ padding: '12px', fontSize: '14px', color: 'var(--tm-text)', fontWeight: '500' }}>{stat.type}</td>
                         <td style={{ padding: '12px', textAlign: 'center', fontSize: '14px', color: 'var(--tm-text)' }}>{stat.count}</td>
@@ -937,7 +937,7 @@ const StatisticsPage: React.FC = () => {
                           transition: 'background-color 0.2s'
                         }}
                         onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tm-bg)'}
-                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'white'}
+                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'var(--tm-surface)'}
                       >
                         <td style={{ padding: '12px', fontSize: '14px', color: 'var(--tm-text)' }}>{task.title}</td>
                         <td style={{ padding: '12px', textAlign: 'center', fontSize: '12px', color: 'var(--tm-muted)' }}>

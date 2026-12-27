@@ -60,7 +60,7 @@ const FloatingTomatoTimer: React.FC = () => {
         bottom: '20px',
         right: '20px',
         width: '280px',
-        backgroundColor: 'rgba(255, 255, 255, 0.98)',
+        backgroundColor: 'var(--tm-surface)',
         borderRadius: 'var(--tm-r-lg)',
         padding: '16px',
         boxShadow: 'var(--tm-shadow-lg)',
