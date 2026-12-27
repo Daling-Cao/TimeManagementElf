@@ -38,6 +38,14 @@ test('today: events by time, then plan order, overdue, done last', () => {
   assert.equal(items.at(-1)?.done, true);
 });
 
+test('today: completed tasks follow the 04:00 day boundary', () => {
+  const tasks = [
+    { id: 'night', title: '凌晨做完', status: 'completed' as const, completedAt: local('2026-12-28', '01:00') },
+    { id: 'prev', title: '前一天凌晨做完', status: 'completed' as const, completedAt: local('2026-12-27', '01:00') },
+  ];
+  assert.deepEqual(itemsOn('2026-12-27', { ...input, tasks, events: [] }).map((i) => i.id), ['night']);
+});
+
 test('tomorrow and later: multi-day events once, converted events not doubled', () => {
   assert.deepEqual(itemsAhead('2026-12-27', 1, 1, input).map((i) => i.id), ['trip', 'next']);
   const later = itemsAhead('2026-12-27', 2, 7, input).map((i) => i.id);

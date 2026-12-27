@@ -1,5 +1,6 @@
 // 台历上某一天要列出的事项：今天 / 明天 / 之后几天。纯函数，node --test 也直接运行，
-// 所以这里不能引入运行时依赖。
+// 所以这里只能引入没有依赖的模块（要带 .ts 后缀）。
+import { planDayKey } from '../core/dayKey.ts';
 
 export interface AgendaTask {
   id: string;
@@ -98,7 +99,8 @@ export function tasksOn(day: string, input: AgendaInput): AgendaItem[] {
   const picked = input.tasks.filter((t) => {
     if (!isToday) return t.dueDate === day;
     if (t.status === 'completed') {
-      return !!t.completedAt && dateKey(new Date(t.completedAt)) === day;
+      // “今天”到凌晨 4 点才翻页，完成时间也要按同样的分界算
+      return !!t.completedAt && planDayKey(new Date(t.completedAt)) === day;
     }
     return order.has(t.id) || t.status === 'in_progress' || (!!t.dueDate && t.dueDate <= day);
   });
