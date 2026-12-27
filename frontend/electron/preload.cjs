@@ -42,7 +42,7 @@ contextBridge.exposeInMainWorld('petAPI', {
   getFood: () => ipcRenderer.invoke('figures:inventory'),
   // Pet window：启动时上报一次旧的 localStorage['pet-theme']（迁移旧库存 / 选中角色）。
   reportLegacyTheme: (themeId) => ipcRenderer.send('pet:legacy-theme', String(themeId || '')),
-  // Pet window：整体缩放，用于右键菜单「大小」的勾选。
+  // Pet window：整体缩放，供管理窗口「角色」页显示当前大小。
   reportScale: (scale) => ipcRenderer.send('pet:scale', Number(scale)),
   // Pet window subscribes to state messages forwarded by the main process.
   onState: (cb) => {
@@ -78,6 +78,9 @@ contextBridge.exposeInMainWorld('figuresAPI', {
   exportZip: (id) => ipcRenderer.invoke('figures:export', id),
   openFolder: (id) => ipcRenderer.send('figures:open-folder', id),
   preview: (actionOrSlot) => ipcRenderer.send('figures:preview', String(actionOrSlot || '')),
+  // 桌面上的整体缩放
+  getScale: () => ipcRenderer.invoke('figures:get-scale'),
+  setScale: (scale) => ipcRenderer.send('figures:set-scale', Number(scale)),
   getInventory: () => ipcRenderer.invoke('figures:inventory'),
   onChanged: (cb) => {
     const listener = () => cb();

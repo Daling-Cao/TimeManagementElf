@@ -13,6 +13,7 @@ import type { FigureInfo } from '../pet/figure';
 import type { FigureResult } from '../pet/petAPI';
 
 const FALLBACK_ID = 'cat';
+const SCALES = [0.3, 0.4, 0.5, 0.75, 1, 1.5];
 
 type Message = { text: string; error?: boolean };
 
@@ -35,6 +36,10 @@ const FiguresPage: React.FC = () => {
   const [activeId, setActiveId] = useState('');
   const [message, setMessage] = useState<Message | null>(null);
   const [pending, setPending] = useState(0);
+  const [scale, setScale] = useState(0.5);
+  useEffect(() => {
+    void api?.getScale().then(setScale);
+  }, [api]);
 
   // 排队提交：每个修改都在上一个完成后、基于最新的角色内容计算
   const figuresRef = useRef<FigureInfo[]>([]);
@@ -219,6 +224,23 @@ const FiguresPage: React.FC = () => {
         >
           <h1 style={{ fontSize: '24px', fontWeight: 'bold', color: 'var(--tm-primary)', margin: 0 }}>🎨 角色</h1>
           <span style={{ flex: 1, fontSize: '12px', color: 'var(--tm-muted)' }}>{pending > 0 ? '保存中…' : ''}</span>
+          <label style={{ fontSize: '14px', color: 'var(--tm-text)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            桌面大小
+            <select
+              value={scale}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setScale(v);
+                api.setScale(v);
+              }}
+            >
+              {SCALES.map((v) => (
+                <option key={v} value={v}>
+                  {Math.round(v * 100)}%{v === 0.5 ? '（默认）' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
           <a href="#/tasks" style={{ color: 'var(--tm-primary)', fontSize: '14px' }}>
             ← 返回任务
           </a>

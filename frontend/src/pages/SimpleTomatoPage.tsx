@@ -333,13 +333,11 @@ const SimpleTomatoPage: React.FC = () => {
               <a href="#/calendar" style={{ color: 'var(--tm-muted)', textDecoration: 'none' }}>日历</a>
               <a href="#/statistics" style={{ color: 'var(--tm-muted)', textDecoration: 'none' }}>统计</a>
               <a href="#/vtime" style={{ color: 'var(--tm-muted)', textDecoration: 'none' }}>vtime</a>
-              {/* 桌面版从小猫右键菜单打开规划；网页版没有小猫，保留这个入口 */}
-              {!window.petAPI && (
-                <>
-                  <a href="#" onClick={(e) => { e.preventDefault(); openDailyPlanner(); }} style={{ color: 'var(--tm-muted)', textDecoration: 'none' }}>📅 规划今天</a>
-                  <a href="#" onClick={(e) => { e.preventDefault(); openTaskSearch(); }} style={{ color: 'var(--tm-muted)', textDecoration: 'none' }}>🔍 搜索</a>
-                </>
+              {window.figuresAPI && (
+                <a href="#/figures" style={{ color: 'var(--tm-muted)', textDecoration: 'none' }}>角色</a>
               )}
+              <a href="#" onClick={(e) => { e.preventDefault(); openDailyPlanner(); }} style={{ color: 'var(--tm-muted)', textDecoration: 'none' }}>📅 规划今天</a>
+              <a href="#" onClick={(e) => { e.preventDefault(); openTaskSearch(); }} style={{ color: 'var(--tm-muted)', textDecoration: 'none' }}>🔍 搜索</a>
               <UiThemeSwitcher />
             </nav>
           </div>

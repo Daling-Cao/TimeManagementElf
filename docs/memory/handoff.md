@@ -17,6 +17,7 @@
 - （暂无）
 
 ## 会话日志（最近几条即可，旧的删掉）
+- 2026-12-27 · Claude · 分支 `claude/pet-menu-simplify`（1.4.0）：小猫右键菜单第一组只留「📋 管理任务」，删掉角色 / 大小 / 预览动作；管理窗口导航加「角色」「规划今天」「搜索」，角色页加「桌面大小」。托盘菜单未改。台历 PR #22 已合并。
 - 2026-12-27 · Claude · 分支 `claude/desktop-calendar-widget-2523b8`：新增桌面台历（独立小窗，细节见 AGENTS.md「Desk calendar」）。事项默认收起，右上角有天气。lint / test（114/114）/ build 通过，开发版实跑截图检查过；版本升到 1.3.0，已提交到该分支并本地打包（frontend/release/），未推送、未合并、未打 tag。
 - 2026-12-27 · Claude · 分支 `claude/ui-color-scheme-refresh-b88899`：像素主题改为清新浅色并换成易读字体，修掉写死的 `white` 底色（规划窗口黄字看不清的原因）。另按 Daling 要求新增深色主题 `nightelf`（暗夜精灵：血月、蝙蝠、枯树林、眨眼）。lint / test（107/107）/ build 通过，已提交到该分支，未推送、未合并。
 - 2026-12-20 · Antigravity · 拉取远端 `origin/main`（`2c0f586..e2d7803`），删除 9 项无引用的未追踪旧桌宠主题/猫粮文件，`frontend` 的 `lint` / `test`（107/107）/ `build` 全部通过。

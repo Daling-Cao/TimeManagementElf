@@ -68,6 +68,9 @@ export interface FiguresAPI {
   openFolder: (id?: string) => void;
   /** 让桌面宠物立刻播放当前角色的某个动作（或情境） */
   preview: (actionOrSlot: string) => void;
+  /** 桌面上的整体缩放（1 = 100%）。 */
+  getScale: () => Promise<number>;
+  setScale: (scale: number) => void;
   /** 当前角色的食物库存 */
   getInventory: () => Promise<Inventory>;
   /** 角色列表或内容变了；返回取消订阅函数 */
