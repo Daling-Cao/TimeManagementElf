@@ -863,35 +863,13 @@ function feedMenuItem(info) {
   };
 }
 
-function previewSubmenu(info) {
-  const actions = info
-    ? Object.entries(info.figure.actions).map(([id, a]) => ({
-        label: a.name === id ? id : `${a.name}（${id}）`,
-        click: () => previewFigure(id, 'action'),
-      }))
-    : [];
-  const slots = FIGURE_SLOTS.groups.map((g) => ({
-    label: g.name,
-    submenu: FIGURE_SLOTS.slots
-      .filter((slot) => slot.group === g.id)
-      .map((slot) => ({ label: slot.name, click: () => previewFigure(slot.id, 'slot') })),
-  }));
-  return [...(actions.length > 0 ? [...actions, { type: 'separator' }] : []), ...slots];
-}
-
 function showPetMenu() {
   log.info('pet-menu', 'Opening context menu');
   const figureInfo = activeFigure();
   const noun = figureInfo ? figureInfo.figure.texts.noun : '小猫';
   const template = [
-    { label: '📅 规划今天', click: openPlanner },
-    { label: '🔍 搜索任务', click: openSearch },
-    { label: '📋 任务列表', click: () => openPage('/tasks') },
-    { label: '🍅 番茄钟', click: () => openPage('/tomato') },
-    { label: '🗓️ 日历', click: () => openPage('/calendar') },
-    { label: '📊 统计', click: () => openPage('/statistics') },
-    { label: '⏱️ vtime 清单', click: () => openPage('/vtime') },
-    deskCalendarMenuItem(),
+    // 其余页面（番茄钟、日历、角色和大小……）都从管理窗口里进
+    { label: '📋 管理任务', click: () => openPage('/tasks') },
     { type: 'separator' },
     {
       label: '🐾 自由活动（吸附窗口跑动）',
@@ -941,21 +919,6 @@ function showPetMenu() {
       ],
     },
     feedMenuItem(figureInfo),
-    { type: 'separator' },
-    { label: '角色', submenu: figureSubmenu() },
-    {
-      label: '大小',
-      submenu: [0.3, 0.4, 0.5, 0.75, 1, 1.5].map((v) => ({
-        label: `${Math.round(v * 100)}%${v === 0.5 ? '（默认）' : ''}`,
-        type: 'radio',
-        checked: v === petScale,
-        click: () => {
-          petScale = v;
-          sendPetState({ type: 'scale', scale: v });
-        },
-      })),
-    },
-    { label: '预览动作', submenu: previewSubmenu(figureInfo) },
     { type: 'separator' },
     {
       label: '打开运行日志',
@@ -1099,6 +1062,14 @@ ipcMain.on('dialog:alert', (event, message) => {
   event.returnValue = null;
 });
 ipcMain.on('pet:contextmenu', showPetMenu);
+// 管理窗口「角色」页里的大小设置
+ipcMain.handle('figures:get-scale', () => petScale);
+ipcMain.on('figures:set-scale', (_event, scale) => {
+  const v = Number(scale);
+  if (!(v >= 0.2 && v <= 2)) return;
+  petScale = v;
+  sendPetState({ type: 'scale', scale: v });
+});
 ipcMain.on('pet:scale', (_event, scale) => {
   const v = Number(scale);
   if (v >= 0.2 && v <= 2) petScale = v;

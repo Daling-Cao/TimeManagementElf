@@ -193,7 +193,7 @@ function showMenu() {
     { label: '天气设置…', click: () => win?.webContents.send('desk:edit-weather') },
     { label: '总在最前面', type: 'checkbox', checked: isOnTop(), click: (item) => setOnTop(item.checked) },
     { label: '放回右下角', click: resetPosition },
-    { label: '收起台历（托盘或小猫菜单里可再打开）', click: () => setEnabled(false) },
+    { label: '收起台历（托盘菜单里可再打开）', click: () => setEnabled(false) },
   ]).popup({ window: win });
 }
 

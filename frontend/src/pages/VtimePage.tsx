@@ -182,12 +182,11 @@ export default function VtimePage() {
               <a href="#/calendar" style={navLink}>日历</a>
               <a href="#/statistics" style={navLink}>统计</a>
               <a href="#/vtime" style={{ ...navLink, color: 'var(--tm-primary)', fontWeight: 500 }}>vtime</a>
-              {!window.petAPI && (
-                <>
-                  <a href="#" onClick={(e) => { e.preventDefault(); openDailyPlanner(); }} style={navLink}>📅 规划今天</a>
-                  <a href="#" onClick={(e) => { e.preventDefault(); openTaskSearch(); }} style={navLink}>🔍 搜索</a>
-                </>
+              {window.figuresAPI && (
+                <a href="#/figures" style={navLink}>角色</a>
               )}
+              <a href="#" onClick={(e) => { e.preventDefault(); openDailyPlanner(); }} style={navLink}>📅 规划今天</a>
+              <a href="#" onClick={(e) => { e.preventDefault(); openTaskSearch(); }} style={navLink}>🔍 搜索</a>
               <UiThemeSwitcher />
             </nav>
           </div>
