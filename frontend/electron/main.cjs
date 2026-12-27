@@ -25,6 +25,8 @@ const FIGURE_SLOTS = require('./figure-slots.json');
 const roam = require('./pet-roam.cjs');
 const toy = require('./tease-toy.cjs');
 const focusPill = require('./focus-pill.cjs');
+const deskCalendar = require('./desk-calendar.cjs');
+const { createWeather } = require('./weather.cjs');
 const outlook = require('./outlook.cjs');
 
 // 测试 / 排查用：ELF_USER_DATA_DIR 指向另一个用户数据文件夹（必须在 ready 和单实例锁之前设置）。
@@ -447,6 +449,16 @@ function setPetHidden(hidden) {
   }
 }
 
+// 菜单项：桌面台历开关（和小猫的显示 / 隐藏互不影响）
+function deskCalendarMenuItem() {
+  return {
+    label: '📆 桌面台历',
+    type: 'checkbox',
+    checked: deskCalendar.isEnabled(),
+    click: (item) => deskCalendar.setEnabled(item.checked),
+  };
+}
+
 // ---------- 任务栏托盘图标（屏幕右下角）----------
 /** @type {Tray | null} */
 let tray = null;
@@ -463,6 +475,7 @@ function trayMenu() {
     { label: '📊 统计', click: () => openPage('/statistics') },
     { label: '⏱️ vtime 清单', click: () => openPage('/vtime') },
     { type: 'separator' },
+    deskCalendarMenuItem(),
     { label: '角色', submenu: figureSubmenu() },
     feedMenuItem(activeFigure()),
     {
@@ -878,6 +891,7 @@ function showPetMenu() {
     { label: '🗓️ 日历', click: () => openPage('/calendar') },
     { label: '📊 统计', click: () => openPage('/statistics') },
     { label: '⏱️ vtime 清单', click: () => openPage('/vtime') },
+    deskCalendarMenuItem(),
     { type: 'separator' },
     {
       label: '🐾 自由活动（吸附窗口跑动）',
@@ -1031,6 +1045,19 @@ function showPetMenu() {
   });
 }
 
+ipcMain.on('desk:open', (_event, route) => {
+  if (typeof route === 'string' && /^\/(tasks|calendar)(\?|$)/.test(route)) openPage(route);
+});
+ipcMain.on('desk:menu', () => deskCalendar.showMenu());
+ipcMain.handle('desk:get-expanded', () => deskCalendar.isOpen());
+ipcMain.handle('desk:set-expanded', (_event, expanded) => deskCalendar.setExpanded(!!expanded));
+const weather = createWeather({
+  fetch: (url, init) => net.fetch(url, init),
+  getSettings: readSettings,
+  writeSettings,
+});
+ipcMain.handle('desk:weather', () => weather.read());
+ipcMain.handle('desk:set-weather', (_event, choice) => weather.set(String(choice || '')));
 ipcMain.on('pet:drag', (_event, active) => roam.setDragging(!!active));
 ipcMain.on('pet:cat-size', (_event, px) => roam.setCatSize(Number(px)));
 ipcMain.on('main:toggle', toggleMainWindow);
@@ -1284,6 +1311,7 @@ if (!hasSingleInstanceLock) {
     });
     // 再次打开程序 = 找回被隐藏的小猫。
     if (petHiddenByUser) setPetHidden(false);
+    deskCalendar.raise();
     if (mainWindow && !mainWindow.isDestroyed()) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.show();
@@ -1325,6 +1353,13 @@ if (!hasSingleInstanceLock) {
     createMainWindow();
     createPetWindow();
     createTray();
+    deskCalendar.init({
+      loadPage: (win) => loadRoute(win, 'desk-calendar.html'),
+      monitor: (win) => monitorWindow(win, 'desk-calendar', 'desk-calendar.html'),
+      getSettings: readSettings,
+      writeSettings,
+      openPage,
+    });
     initDailyPlanTriggers();
     if (!globalShortcut.register('CommandOrControl+Alt+T', toggleTease)) {
       log.warn('tease', 'Could not register the Ctrl+Alt+T shortcut');

@@ -2,12 +2,13 @@
 // 任务本身仍存放在 localStorage['tasks']（会被 desktopDataService 同步到桌面数据文件），
 // 这里只额外记录今天的顺序 localStorage['dailyPlan']。
 
-import { readStoredList } from './services/storedList';
+import { readTasks, writeTasks } from './taskStorage';
 import { alertDialog } from './services/dialogs';
 import { useTomatoStore } from './store/tomatoStore';
 import { useBreakStore } from './store/breakStore';
 import type { TaskAiSummary } from './ai';
 import { getDefaultTaskType } from './taskTypes';
+import { planDayKey } from './dayKey';
 
 export interface PlanTask {
   id: string;
@@ -47,17 +48,8 @@ export function openDailyPlanner() {
 }
 
 const PLAN_KEY = 'dailyPlan';
-const TASKS_KEY = 'tasks';
 
-// 凌晨 4 点前仍算“前一天”：熬夜到 1 点再打开电脑，不应该被当成新的一天来规划。
-const DAY_START_HOUR = 4;
-
-export function planDayKey(now: Date = new Date()): string {
-  const d = new Date(now.getTime() - DAY_START_HOUR * 60 * 60 * 1000);
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${d.getFullYear()}-${mm}-${dd}`;
-}
+export { planDayKey };
 
 export function loadPlan(): DailyPlan | null {
   try {
@@ -91,15 +83,7 @@ export function needsPlanningToday(): boolean {
   return loadTodayPlan() === null;
 }
 
-export function readTasks(): PlanTask[] {
-  return readStoredList<PlanTask>(TASKS_KEY);
-}
-
-export function writeTasks(tasks: PlanTask[]): void {
-  localStorage.setItem(TASKS_KEY, JSON.stringify(tasks));
-  // 任务页只在 focus 时重新读取 localStorage；不通知的话它会用旧列表把这里的改动覆盖掉。
-  window.dispatchEvent(new Event('focus'));
-}
+export { readTasks, writeTasks };
 
 // 同一毫秒里连续创建多个任务（例如 AI 一次返回一批）时，Date.now() + 小随机数会撞号。
 // 优先用 crypto.randomUUID；不可用时退回时间戳 + 自增计数 + 随机数。

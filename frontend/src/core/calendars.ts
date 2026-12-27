@@ -2,7 +2,7 @@
 // 日历列表存 localStorage['calendars']，每个外部日历的事件存 localStorage['calendarEvents:<id>']。
 // 任务仍在 localStorage['tasks']，用 task.calendarId 指向某个本地日历（没有就是默认日历）。
 
-import { readTasks, writeTasks } from './dailyPlan';
+import { readTasks, writeTasks } from './taskStorage';
 
 export type CalendarKind = 'local' | 'import' | 'subscription';
 

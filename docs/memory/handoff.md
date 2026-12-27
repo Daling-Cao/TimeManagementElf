@@ -17,6 +17,7 @@
 - （暂无）
 
 ## 会话日志（最近几条即可，旧的删掉）
+- 2026-12-27 · Claude · 分支 `claude/desktop-calendar-widget-2523b8`：新增桌面台历（独立小窗，细节见 AGENTS.md「Desk calendar」）。事项默认收起，右上角有天气。lint / test（114/114）/ build 通过，开发版实跑截图检查过；版本升到 1.3.0，已提交到该分支并本地打包（frontend/release/），未推送、未合并、未打 tag。
 - 2026-12-27 · Claude · 分支 `claude/ui-color-scheme-refresh-b88899`：像素主题改为清新浅色并换成易读字体，修掉写死的 `white` 底色（规划窗口黄字看不清的原因）。另按 Daling 要求新增深色主题 `nightelf`（暗夜精灵：血月、蝙蝠、枯树林、眨眼）。lint / test（107/107）/ build 通过，已提交到该分支，未推送、未合并。
 - 2026-12-20 · Antigravity · 拉取远端 `origin/main`（`2c0f586..e2d7803`），删除 9 项无引用的未追踪旧桌宠主题/猫粮文件，`frontend` 的 `lint` / `test`（107/107）/ `build` 全部通过。
 - 2026-12-20 · Antigravity · 完成全项目（Electron / 前端 / 后端 / 体积）内存与性能只读 Code Review：发现 `openai`+`@anthropic-ai/sdk`（~39.25 MB）与前端打包依赖重复（~12.23 MB）可立减 ~51.5 MB；`dist/assets/` 残留 ~810 KB 旧构建；`pet-roam` / `win-tracker` / `keepPetOnTop` 持续后台高频轮询；`data-store.saveHistory()` 全量重写历史日文件；`tomatoStore` 每秒同步写 `localStorage` 且 `pause()` 不停定时器；后端 Prisma 缺二级索引、统计全表聚合、无分页与事务/归属校验。

@@ -1,0 +1,336 @@
+/* 台历固定用宣纸配色，不跟主窗口的界面主题走。 */
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+body {
+  user-select: none;
+  color: #3b2f25;
+  font-family: 'Songti SC', STSong, SimSun, 'Noto Serif CJK SC', serif;
+}
+
+.desk {
+  position: relative;
+  height: 100%;
+  padding: 10px 6px 6px;
+}
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: #fbf6ea;
+  border: 1px solid #d9ccb0;
+  border-top: 9px solid #a5382c;
+  border-radius: 8px;
+  /* 下面叠着的几页 */
+  box-shadow:
+    0 2px 0 #efe6d2,
+    0 3px 0 #d9ccb0,
+    0 4px 6px rgba(60, 40, 20, 0.3);
+  animation: flip 0.35s ease-out;
+  transform-origin: top center;
+}
+@keyframes flip {
+  from {
+    transform: perspective(600px) rotateX(-22deg);
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page {
+    animation: none;
+  }
+}
+.binding {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-around;
+  padding: 0 52px;
+  pointer-events: none;
+}
+.binding i {
+  width: 8px;
+  height: 18px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #8d8577, #f1ede4, #8d8577);
+}
+
+/* 日期和画的区域用来拖动整个台历 */
+header,
+figure {
+  -webkit-app-region: drag;
+  cursor: move;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 6px 6px 10px;
+}
+.num {
+  min-width: 52px;
+  text-align: center;
+  font: 700 46px/1 Georgia, 'Times New Roman', serif;
+  color: #a5382c;
+}
+header.weekend .num {
+  color: #2f6b5a;
+}
+.meta {
+  flex: 1;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.lunar {
+  color: #7a6a55;
+}
+.festival {
+  color: #a5382c;
+  font-weight: 700;
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  align-items: flex-end;
+  min-width: 72px;
+  -webkit-app-region: no-drag;
+}
+nav {
+  display: flex;
+}
+nav button {
+  width: 19px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: #9b8a70;
+  font: 14px/1 inherit;
+  cursor: pointer;
+}
+nav button:hover {
+  background: #efe6d2;
+  color: #3b2f25;
+}
+
+figure {
+  position: relative;
+  flex: none;
+  margin: 0 8px;
+  aspect-ratio: 1.65;
+  overflow: hidden;
+  border: 1px solid #d9ccb0;
+}
+figure img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+figcaption {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 1px 6px;
+  background: rgba(251, 246, 234, 0.82);
+  border-top-left-radius: 6px;
+  font-size: 10px;
+  color: #6b5b46;
+}
+
+.poem {
+  flex: none;
+  padding: 6px 8px 4px;
+  text-align: center;
+  font-family: 'Ma Shan Zheng', KaiTi, STKaiti, serif;
+}
+.poem h2 {
+  margin: 0 0 2px;
+  font-size: 15px;
+  font-weight: 400;
+  color: #a5382c;
+}
+.poem small {
+  margin-left: 6px;
+  font-size: 11px;
+  color: #9b8a70;
+}
+.poem p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.agenda {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 8px 8px;
+  font-family: system-ui, 'Microsoft YaHei', sans-serif;
+  font-size: 12px;
+  scrollbar-width: thin;
+}
+.agenda h3 {
+  margin: 6px 0 2px;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: #a5382c;
+}
+.agenda ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.item {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  width: 100%;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.item:hover {
+  background: #efe6d2;
+}
+.item .dot {
+  flex: none;
+  width: 12px;
+  text-align: center;
+}
+.item.event .dot {
+  font-size: 9px;
+}
+.when {
+  flex: none;
+  color: #7a6a55;
+  font-variant-numeric: tabular-nums;
+}
+.text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.done .text {
+  text-decoration: line-through;
+  color: #9b8a70;
+}
+.late {
+  flex: none;
+  color: #a5382c;
+  font-size: 10px;
+}
+.none {
+  margin: 2px 4px;
+  color: #9b8a70;
+}
+
+.weather {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: 11px/1.35 system-ui, 'Microsoft YaHei', sans-serif;
+  cursor: pointer;
+}
+.weather:hover {
+  background: #efe6d2;
+}
+.w-main {
+  font-size: 14px;
+}
+.w-sub {
+  color: #7a6a55;
+  white-space: nowrap;
+}
+.w-place {
+  max-width: 82px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.weather-edit {
+  position: absolute;
+  top: 80px;
+  right: 14px;
+  left: 14px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px;
+  background: #fffdf7;
+  border: 1px solid #d9ccb0;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(60, 40, 20, 0.25);
+  font: 12px system-ui, 'Microsoft YaHei', sans-serif;
+}
+.weather-edit input {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid #d9ccb0;
+  border-radius: 4px;
+  font: inherit;
+}
+.weather-edit button {
+  margin-right: 4px;
+  padding: 3px 8px;
+  border: 1px solid #d9ccb0;
+  border-radius: 4px;
+  background: #fbf6ea;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.weather-edit p {
+  width: 100%;
+  margin: 0;
+  color: #a5382c;
+}
+.toggle {
+  flex: none;
+  margin-top: auto;
+  padding: 3px 0 5px;
+  border: 0;
+  border-top: 1px dashed #d9ccb0;
+  background: none;
+  color: #a5382c;
+  font: 11px system-ui, 'Microsoft YaHei', sans-serif;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+.toggle:hover {
+  background: #efe6d2;
+}
+.toggle[aria-expanded='true'] {
+  margin-top: 0;
+  border-bottom: 1px dashed #d9ccb0;
+}
