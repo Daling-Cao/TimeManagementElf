@@ -7,6 +7,7 @@ import { useSyncExternalStore } from 'react';
 export const UI_THEMES = [
   { id: 'macaron', name: '奶油马卡龙', icon: '🍑' },
   { id: 'pixel', name: '像素猫咪', icon: '👾' },
+  { id: 'nightelf', name: '暗夜精灵', icon: '🦇' },
   { id: 'journal', name: '手账贴纸', icon: '📒' },
   { id: 'classic', name: '经典简洁', icon: '⬜' },
 ] as const;

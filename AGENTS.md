@@ -89,10 +89,10 @@ The frontend can run as a desktop app whose entry point is a **desktop pet**: a 
 
 ### Main-window UI themes
 
-- The main window (not the pet) has switchable UI themes: `macaron` 奶油马卡龙 (default), `pixel` 像素猫咪 (dark), `journal` 手账贴纸, `classic` 经典简洁. Registry + persistence (`localStorage['ui-theme']`, `<html data-ui-theme>`) in `src/core/uiTheme.ts`; switcher `src/components/UiThemeSwitcher.tsx` (🎨 select in each page's nav); all tokens and theme-specific decorations in `src/styles/themes.css`.
+- The main window (not the pet) has switchable UI themes: `macaron` 奶油马卡龙 (default), `pixel` 像素猫咪 (清新浅色, square pixel corners), `nightelf` 暗夜精灵 (dark, spooky night forest; decorations sit behind content), `journal` 手账贴纸, `classic` 经典简洁. Registry + persistence (`localStorage['ui-theme']`, `<html data-ui-theme>`) in `src/core/uiTheme.ts`; switcher `src/components/UiThemeSwitcher.tsx` (🎨 select in each page's nav); all tokens and theme-specific decorations in `src/styles/themes.css`.
 - Inline styles MUST use the `--tm-*` variables (`--tm-text`, `--tm-muted`, `--tm-surface`, `--tm-primary`, `--tm-danger(-soft/-strong/-border)`, `--tm-r-sm/md/lg`, `--tm-shadow-sm/md/lg`, `--tm-font-num`, …) instead of hex colours, or new UI won't follow the theme. Don't append hex alpha to a token (`color + '20'`); use `color-mix(in srgb, <color> 13%, transparent)`.
 - Fonts (ZCOOL KuaiLe / QingKe HuangYou / Press Start 2P / Ma Shan Zheng / Nunito) load from Google Fonts in `index.html`; offline they fall back to system fonts.
-- `SimpleTomatoPage` picks the progress display per theme: ring (macaron), pixel blocks (pixel), bar (others).
+- `SimpleTomatoPage` picks the progress display per theme: ring (macaron, nightelf), pixel blocks (pixel), bar (others).
 
 ### Database (SQLite + Prisma) — important gotcha
 

@@ -148,8 +148,8 @@ const AiSettingsDialog: React.FC<Props> = ({ onClose }) => {
               style={{
                 ...btn,
                 padding: '6px 12px',
-                background: p.id === presetId ? 'var(--tm-primary)' : 'white',
-                color: p.id === presetId ? 'white' : 'var(--tm-text-2)',
+                background: p.id === presetId ? 'var(--tm-primary)' : 'var(--tm-surface)',
+                color: p.id === presetId ? 'var(--tm-on-color)' : 'var(--tm-text-2)',
                 borderColor: p.id === presetId ? 'var(--tm-primary)' : 'var(--tm-border)',
               }}
             >
