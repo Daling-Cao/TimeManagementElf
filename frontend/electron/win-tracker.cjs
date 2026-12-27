@@ -8,7 +8,7 @@ const { screen } = require('electron');
 const log = require('./logger.cjs');
 
 // 小猫和玩具自己的窗口标题，枚举时跳过。
-const OWN_TITLES = ['桌面小猫', '__elf_toy__', '__elf_focus_pill__'];
+const OWN_TITLES = ['桌面小猫', '__elf_toy__', '__elf_focus_pill__', '__elf_desk_calendar__'];
 
 function buildScript() {
   const titles = OWN_TITLES.map((t) => `'${t.replace(/'/g, "''")}'`).join(',');

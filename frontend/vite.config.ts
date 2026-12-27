@@ -26,6 +26,7 @@ export default defineConfig({
         pet: resolve(rootDir, 'pet.html'),
         toy: resolve(rootDir, 'toy.html'),
         focusPill: resolve(rootDir, 'focus-pill.html'),
+        deskCalendar: resolve(rootDir, 'desk-calendar.html'),
       },
     },
   },

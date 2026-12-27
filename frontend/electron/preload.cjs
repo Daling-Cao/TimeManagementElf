@@ -149,6 +149,21 @@ contextBridge.exposeInMainWorld('outlookAPI', {
   getEvents: (startKey, endKey) => ipcRenderer.invoke('outlook:events', startKey, endKey),
 });
 
+// 桌面台历窗口。
+contextBridge.exposeInMainWorld('deskAPI', {
+  open: (route) => ipcRenderer.send('desk:open', String(route || '')),
+  menu: () => ipcRenderer.send('desk:menu'),
+  getExpanded: () => ipcRenderer.invoke('desk:get-expanded'),
+  setExpanded: (expanded) => ipcRenderer.invoke('desk:set-expanded', !!expanded),
+  weather: () => ipcRenderer.invoke('desk:weather'),
+  setWeather: (choice) => ipcRenderer.invoke('desk:set-weather', String(choice || '')),
+  onEditWeather: (cb) => {
+    const listener = () => cb();
+    ipcRenderer.on('desk:edit-weather', listener);
+    return () => ipcRenderer.removeListener('desk:edit-weather', listener);
+  },
+});
+
 contextBridge.exposeInMainWorld('dataAPI', {
   load: () => ipcRenderer.invoke('data:load'),
   saveTasks: (tasks) => ipcRenderer.invoke('data:save-tasks', tasks),
