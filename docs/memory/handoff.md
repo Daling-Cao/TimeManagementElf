@@ -4,8 +4,8 @@
 > 最后更新：2026-12-20（Antigravity，拉取远端 main 至 `e2d7803` 并删除未追踪旧桌宠主题文件）
 
 ## 当前状态
-- 分支 `claude/window-snap-behavior-5eca85`：修复小猫吸附到被全屏软件挡住的窗口上。规则见 AGENTS.md「Free roam」，几何在 `electron/pet-visibility.cjs`。lint / test（120/120）/ build 通过，模拟和真实桌面快照已验证；还没在打包版里肉眼确认，版本号未改。
-- 版本：`frontend/package.json` = **1.2.7**，已同步至 `origin/main` **`e2d7803`**（PR #20 骨骼动画原型 `frontend/scripts/rig-proto/`）。
+- 分支 `claude/window-snap-behavior-5eca85`：修复小猫吸附到被全屏软件挡住的窗口上。规则见 AGENTS.md「Free roam」，几何在 `electron/pet-visibility.cjs`。lint / test（120/120）/ build 通过，模拟和真实桌面快照已验证，Daling 试过开发版确认符合预期；版本升到 1.4.1，已本地打包（该 worktree 的 frontend/release/）并推送分支；未合并、未打 tag。
+- 版本：`frontend/package.json` = **1.4.1**（本分支），已同步至 `origin/main` **`e2d7803`**（PR #20 骨骼动画原型 `frontend/scripts/rig-proto/`）。
 - 已删除全部 9 项未追踪的旧桌宠主题 / 猫粮文件（`cat-food.cjs`、`pet-actions.json`、`pet-themes.cjs`、`public/themes/`、`catFood.ts`、`PetThemesPage.tsx`、`PixelCat.tsx`、`theme.ts`、`themes.json`），`lint` / `test`（107/107）/ `build` 全部通过。
 - 剩余未提交：`AGENTS.md`（修改）、`CLAUDE.md`、`docs/memory/`，以及未被忽略的 `.claude/worktrees/`（9 个 worktree）。
 
