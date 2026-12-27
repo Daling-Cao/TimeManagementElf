@@ -14,6 +14,7 @@ const tracker = require('./win-tracker.cjs');
 const toy = require('./tease-toy.cjs');
 const log = require('./logger.cjs');
 const { grabFor, dragBounds } = require('./pet-drag.cjs');
+const { isPerchable, isCovered, nearestOnEdge } = require('./pet-visibility.cjs');
 
 const NORMALS = { 0: [0, -1], 90: [1, 0], 180: [0, 1], 270: [-1, 0] };
 const WALK_SPEED = 70; // px/s
@@ -60,6 +61,7 @@ const E = {
   fidget: '', // 停下时的小动作
   free: null,
   surfs: [],
+  occluders: [], // 所有可见窗口（含最大化的），用来判断边缘是否看得见
   surfMap: new Map(),
   smoothed: new Map(),
   timer: null,
@@ -107,10 +109,6 @@ function centerFor(contact, rot) {
   return { x: contact.x + n[0] * off, y: contact.y + n[1] * off };
 }
 
-function inside(p, r, pad) {
-  return p.x > r.x + pad && p.x < r.x + r.w - pad && p.y > r.y + pad && p.y < r.y + r.h - pad;
-}
-
 /**
  * 小猫中心要在屏幕工作区内。只看中心而不是整个身体：沿边绕过拐角（地面→墙、窗口顶→侧面）时
  * 身体会短暂探出角外，那是正常的；只有中心跑出屏幕（比如窗口贴着屏幕边）才算不可站。
@@ -121,8 +119,8 @@ function bodyValid(cx, cy) {
 }
 
 function occluded(surf, p) {
-  if (surf.kind !== 'window') return false;
-  return E.surfs.some((s) => s.kind === 'window' && s.z < surf.z && inside(p, s.rect, 3));
+  // 屏幕四边永远算可见（全屏软件时就是它的内侧边缘）
+  return surf.kind === 'window' && isCovered(E.occluders, surf.z, p);
 }
 
 function validContact(surf, contact, rot) {
@@ -135,9 +133,13 @@ function computeSurfaces() {
   const wa = display.workArea;
   const out = [{ id: 'screen', kind: 'screen', rect: { x: wa.x, y: wa.y, w: wa.width, h: wa.height }, z: Infinity }];
   const alive = new Set();
+  const occluders = [];
   tracker.getWindows().forEach((w, z) => {
-    // 最大化 / 铺满屏幕的窗口：边缘就是屏幕边缘，不当作窗口表面。
-    if (w.w >= wa.width * 0.92 && w.h >= wa.height * 0.92) return;
+    // 最大化 / 铺满屏幕的窗口不当作表面，但仍然挡住后面的窗口。
+    if (!isPerchable(w, wa)) {
+      occluders.push({ z, rect: { x: w.x, y: w.y, w: w.w, h: w.h } });
+      return;
+    }
     alive.add(w.id);
     let s = E.smoothed.get(w.id);
     if (!s) {
@@ -152,9 +154,11 @@ function computeSurfaces() {
     }
     E.smoothed.set(w.id, s);
     out.push({ id: w.id, kind: 'window', rect: s, z });
+    occluders.push({ z, rect: s });
   });
   for (const id of E.smoothed.keys()) if (!alive.has(id)) E.smoothed.delete(id);
   E.surfs = out;
+  E.occluders = occluders;
   E.surfMap = new Map(out.map((s) => [s.id, s]));
 }
 
@@ -197,9 +201,9 @@ function pickNearest(uprightOnly) {
       const vy = e.by - e.ay;
       const margin = Math.min(14, e.len / 2);
       const raw = ((here.x - e.ax) * vx + (here.y - e.ay) * vy) / (e.len || 1);
-      const t = clamp(raw, margin, e.len - margin);
+      const t = nearestOnEdge(e, raw, margin, E.occluders, (q) => validContact(s, q, e.rot));
+      if (t === null) return;
       const contact = pointAt(e, t);
-      if (!validContact(s, contact, e.rot)) return;
       const score = Math.hypot(contact.x - here.x, contact.y - here.y) + (e.rot === 0 ? 0 : 70);
       if (!best || score < best.score) {
         best = { id: s.id, edge: idx, t, rot: e.rot, center: centerFor(contact, e.rot), score };
@@ -843,6 +847,7 @@ function setRoam(enabled) {
   } else {
     tracker.stop();
     E.surfs = [];
+    E.occluders = [];
     if (!E.tease) {
       E.rot = 0;
       E.mode = 'surface';

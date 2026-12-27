@@ -35,12 +35,13 @@ public static class ElfWin {
   public static string Snapshot(string[] skip) {
     var sb = new StringBuilder();
     EnumWindows((h, l) => {
-      if (!IsWindowVisible(h) || IsIconic(h) || IsZoomed(h)) return true;
+      if (!IsWindowVisible(h) || IsIconic(h)) return true;
       int cloaked; DwmGetWindowAttribute(h, 14, out cloaked, 4);
       if (cloaked != 0) return true;
       int ex = GetWindowLong(h, -20);
       if ((ex & 0x80) != 0 && (ex & 0x40000) == 0) return true;   // 工具窗口
       if ((ex & 0x08000000) != 0) return true;                    // NOACTIVATE（通知气泡等）
+      if ((ex & 0x20) != 0) return true;                          // 点击穿透的透明浮层，挡不住视线
       var t = new StringBuilder(256);
       GetWindowText(h, t, 256);
       string title = t.ToString();
@@ -48,7 +49,7 @@ public static class ElfWin {
       RECT r;
       if (DwmGetWindowAttribute(h, 9, out r, 16) != 0) return true;
       if (r.R - r.L < 140 || r.B - r.T < 90) return true;
-      sb.Append(h.ToInt64()).Append(',').Append(r.L).Append(',').Append(r.T).Append(',').Append(r.R).Append(',').Append(r.B).Append(';');
+      sb.Append(h.ToInt64()).Append(',').Append(r.L).Append(',').Append(r.T).Append(',').Append(r.R).Append(',').Append(r.B).Append(',').Append(IsZoomed(h) ? 1 : 0).Append(';');
       return true;
     }, IntPtr.Zero);
     return sb.ToString();
@@ -74,7 +75,7 @@ let child = null;
 let stopped = true;
 let restarts = 0;
 let buffer = '';
-/** @type {{ id: string, x: number, y: number, w: number, h: number }[]} */
+/** @type {{ id: string, x: number, y: number, w: number, h: number, maximized: boolean }[]} */
 let windows = [];
 
 function toDip(rect) {
@@ -95,7 +96,7 @@ function parseLine(line) {
   const out = [];
   for (const part of line.split(';')) {
     if (!part) continue;
-    const [id, l, t, r, b] = part.split(',');
+    const [id, l, t, r, b, zoomed] = part.split(',');
     const rect = toDip({
       x: Number(l),
       y: Number(t),
@@ -103,7 +104,7 @@ function parseLine(line) {
       height: Number(b) - Number(t),
     });
     if (![rect.x, rect.y, rect.width, rect.height].every(Number.isFinite)) continue;
-    out.push({ id: `w${id}`, x: rect.x, y: rect.y, w: rect.width, h: rect.height });
+    out.push({ id: `w${id}`, x: rect.x, y: rect.y, w: rect.width, h: rect.height, maximized: zoomed === '1' });
   }
   windows = out;
 }
@@ -174,6 +175,6 @@ function stop() {
 module.exports = {
   start,
   stop,
-  /** 当前所有可见窗口（DIP 坐标，Z 序从上到下）。 */
+  /** 当前所有可见窗口，含最大化的（DIP 坐标，Z 序从上到下）。 */
   getWindows: () => windows,
 };
