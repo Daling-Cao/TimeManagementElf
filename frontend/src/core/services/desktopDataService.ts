@@ -5,6 +5,8 @@ const HISTORY_KEY = 'tomatoSessions';
 /**
  * 同时存进数据文件夹 settings.json 的用户设置（localStorage 键）。
  * localStorage 换安装位置 / 新版本后可能是空的，数据文件夹里的这份才是准的。
+ * vtimeMeetingOverrides 属于已移除的 vtime 页，仍保留在这里：settings.json 是整份覆盖写入的，
+ * 去掉这个键会抹掉用户以前存的规则。
  */
 export const SETTINGS_KEYS = ['taskTypes', 'vtimeMeetingOverrides'] as const;
 const isSettingsKey = (key: string) => (SETTINGS_KEYS as readonly string[]).includes(key);
@@ -36,7 +38,7 @@ function applySettings(
   }
 }
 
-/** 通知本窗口里监听 storage 的地方（任务类型列表、vtime 页）重新读取。 */
+/** 通知本窗口里监听 storage 的地方（任务类型列表）重新读取。 */
 function notifySettingsChanged() {
   for (const key of SETTINGS_KEYS) {
     window.dispatchEvent(new StorageEvent('storage', { key }));

@@ -332,7 +332,6 @@ const SimpleTomatoPage: React.FC = () => {
               <a href="#/tomato" style={{ color: 'var(--tm-primary)', fontWeight: '500', textDecoration: 'none' }}>番茄钟</a>
               <a href="#/calendar" style={{ color: 'var(--tm-muted)', textDecoration: 'none' }}>日历</a>
               <a href="#/statistics" style={{ color: 'var(--tm-muted)', textDecoration: 'none' }}>统计</a>
-              <a href="#/vtime" style={{ color: 'var(--tm-muted)', textDecoration: 'none' }}>vtime</a>
               {window.figuresAPI && (
                 <a href="#/figures" style={{ color: 'var(--tm-muted)', textDecoration: 'none' }}>角色</a>
               )}

@@ -1,6 +1,5 @@
 import { useMemo, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { confirmDialog } from '../core/services/dialogs';
-import { renameMeetingOverrideCategory } from '../core/vtime';
 import { DEFAULT_TASK_TYPES, resetTaskTypes, setTaskTypes, useTaskTypes } from '../core/taskTypes';
 
 interface Props {
@@ -115,7 +114,6 @@ export default function TaskTypeManager({ taskTypesInUse, onRename, onClose }: P
     if (used > 0 && !confirmDialog(`把「${editing}」改名为「${to}」？\n\n用这个类型的 ${used} 个任务也会一起改成「${to}」。`)) return;
     setTaskTypes(types.map(t => (t === editing ? to : t)));
     if (used > 0) onRename(editing, to);
-    renameMeetingOverrideCategory(editing, to);
     setSelected(prev => {
       if (!prev.has(editing)) return prev;
       const next = new Set(prev);
@@ -128,7 +126,7 @@ export default function TaskTypeManager({ taskTypesInUse, onRename, onClose }: P
   };
 
   const restoreDefaults = () => {
-    if (!confirmDialog(`恢复为默认的 ${DEFAULT_TASK_TYPES.length} 个 vtime 分类？\n\n你自己加的类型会被移除（已有任务不受影响）。`)) return;
+    if (!confirmDialog(`恢复为默认的 ${DEFAULT_TASK_TYPES.length} 个任务类型？\n\n你自己加的类型会被移除（已有任务不受影响）。`)) return;
     resetTaskTypes();
     setSelected(new Set());
     setEditing(null);
@@ -183,7 +181,7 @@ export default function TaskTypeManager({ taskTypesInUse, onRename, onClose }: P
             value={newName}
             onChange={(e) => { setNewName(e.target.value); setError(''); }}
             onKeyDown={enterKey(add)}
-            placeholder="新类型名称，例如 vtime 里的分类名"
+            placeholder="新类型名称"
             style={input}
             autoFocus
           />

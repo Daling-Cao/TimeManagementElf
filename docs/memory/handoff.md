@@ -1,11 +1,12 @@
 # 交接记录 / Handoff
 
 > 每个 agent 开工前先读这里，收工前更新这里。只写"现在"的状态，过时内容直接改掉。
-> 最后更新：2026-12-20（Antigravity，拉取远端 main 至 `e2d7803` 并删除未追踪旧桌宠主题文件）
+> 最后更新：2026-12-29（Claude，移除 vtime 清单）
 
 ## 当前状态
+- 分支 `claude/remove-vtime-component-ae5eea`：移除 vtime 清单页及 Outlook COM 读取（原因见 decisions.md）。版本升到 1.4.2，已提交并本地打包（该 worktree 的 frontend/release/）；未推送、未合并、未打 tag。
 - 分支 `claude/window-snap-behavior-5eca85`：修复小猫吸附到被全屏软件挡住的窗口上。规则见 AGENTS.md「Free roam」，几何在 `electron/pet-visibility.cjs`。lint / test（120/120）/ build 通过，模拟和真实桌面快照已验证，Daling 试过开发版确认符合预期；版本升到 1.4.1，已本地打包（该 worktree 的 frontend/release/）并推送分支；未合并、未打 tag。
-- 版本：`frontend/package.json` = **1.4.1**（本分支），已同步至 `origin/main` **`e2d7803`**（PR #20 骨骼动画原型 `frontend/scripts/rig-proto/`）。
+- 版本：`frontend/package.json` = **1.4.2**（本分支），已同步至 `origin/main` **`e2d7803`**（PR #20 骨骼动画原型 `frontend/scripts/rig-proto/`）。
 - 已删除全部 9 项未追踪的旧桌宠主题 / 猫粮文件（`cat-food.cjs`、`pet-actions.json`、`pet-themes.cjs`、`public/themes/`、`catFood.ts`、`PetThemesPage.tsx`、`PixelCat.tsx`、`theme.ts`、`themes.json`），`lint` / `test`（107/107）/ `build` 全部通过。
 - 剩余未提交：`AGENTS.md`（修改）、`CLAUDE.md`、`docs/memory/`，以及未被忽略的 `.claude/worktrees/`（9 个 worktree）。
 
@@ -18,6 +19,7 @@
 - （暂无）
 
 ## 会话日志（最近几条即可，旧的删掉）
+- 2026-12-29 · Claude · 移除 vtime 清单（页面、导航、托盘菜单、Outlook COM 读取及其测试）；任务类型列表和日历的 Outlook 导入 / 订阅保留。
 - 2026-12-27 · Claude · 分支 `claude/window-snap-behavior-5eca85`：小猫只吸附看得见的边缘（最大化 / 全屏窗口现在会遮挡后面的窗口）。
 - 2026-12-27 · Claude · 分支 `claude/pet-menu-simplify`（1.4.0）：小猫右键菜单第一组只留「📋 管理任务」，删掉角色 / 大小 / 预览动作；管理窗口导航加「角色」「规划今天」「搜索」，角色页加「桌面大小」。托盘菜单未改。台历 PR #22 已合并。
 - 2026-12-27 · Claude · 分支 `claude/desktop-calendar-widget-2523b8`：新增桌面台历（独立小窗，细节见 AGENTS.md「Desk calendar」）。事项默认收起，右上角有天气。lint / test（114/114）/ build 通过，开发版实跑截图检查过；版本升到 1.3.0，已提交到该分支并本地打包（frontend/release/），未推送、未合并、未打 tag。

@@ -27,7 +27,6 @@ const toy = require('./tease-toy.cjs');
 const focusPill = require('./focus-pill.cjs');
 const deskCalendar = require('./desk-calendar.cjs');
 const { createWeather } = require('./weather.cjs');
-const outlook = require('./outlook.cjs');
 
 // 测试 / 排查用：ELF_USER_DATA_DIR 指向另一个用户数据文件夹（必须在 ready 和单实例锁之前设置）。
 const USER_DATA_OVERRIDE = process.env.ELF_USER_DATA_DIR ? path.resolve(process.env.ELF_USER_DATA_DIR) : '';
@@ -473,7 +472,6 @@ function trayMenu() {
     { label: '🍅 番茄钟', click: () => openPage('/tomato') },
     { label: '🗓️ 日历', click: () => openPage('/calendar') },
     { label: '📊 统计', click: () => openPage('/statistics') },
-    { label: '⏱️ vtime 清单', click: () => openPage('/vtime') },
     { type: 'separator' },
     deskCalendarMenuItem(),
     { label: '角色', submenu: figureSubmenu() },
@@ -1264,8 +1262,6 @@ ipcMain.handle('calendar:fetch-ics', async (_event, rawUrl) => {
     return { ok: false, error: `下载失败：${message}` };
   }
 });
-// vtime 清单：读本机经典版 Outlook 的日历（只读）。
-ipcMain.handle('outlook:events', (_event, startKey, endKey) => outlook.readEvents(startKey, endKey));
 ipcMain.on('app:quit', () => {
   log.info('app', 'Quit requested through IPC');
   app.isQuitting = true;
