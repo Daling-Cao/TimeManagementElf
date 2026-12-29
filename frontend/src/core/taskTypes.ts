@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-// 任务类型 = vtime 里的记时分类（默认名字与 vtime 的 Starred 列表一致），
-// 之后按类型汇总用时就能直接对上 vtime 的行。
+// 任务类型：新建 / 编辑任务时可选的分类。
 // 用户可以在“任务类型管理”里增删改，列表存在 localStorage['taskTypes']，没存过就用默认列表。
 export const DEFAULT_TASK_TYPES: readonly string[] = [
   '04_Meetings',
@@ -90,9 +89,6 @@ export function getDefaultTaskType(): string {
   const list = getTaskTypes();
   return list.includes(DEFAULT_TASK_TYPE) ? DEFAULT_TASK_TYPE : list[0] ?? DEFAULT_TASK_TYPE;
 }
-
-export const isKnownTaskType = (type: string | undefined | null): boolean =>
-  !!type && getTaskTypes().includes(type);
 
 // 其他窗口（同源）改了类型列表时同步
 if (typeof window !== 'undefined') {

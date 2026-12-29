@@ -202,46 +202,9 @@ export interface CalendarAPI {
   fetchIcs: (url: string) => Promise<{ ok: true; text: string } | { ok: false; error: string }>;
 }
 
-/** 本机经典版 Outlook 的一条日历条目（Outlook COM 原样字段）。 */
-export interface OutlookEvent {
-  id: string;
-  subject: string;
-  /** 本地时间 'YYYY-MM-DDTHH:mm:ss' */
-  start: string;
-  end: string;
-  allDay: boolean;
-  /** OlBusyStatus: 0 free, 1 tentative, 2 busy, 3 out of office, 4 working elsewhere */
-  busy: number;
-  /** OlResponseStatus: 0 none, 1 organizer, 2 tentative, 3 accepted, 4 declined, 5 not responded */
-  response: number;
-  /** OlMeetingStatus: 5 / 7 = canceled */
-  meetingStatus: number;
-  /** 来自收件箱里没处理的会议邮件：'new' = 没答复的邀请（日历里还没有），'canceled' = 取消邮件把它取消了 */
-  invite?: 'new' | 'canceled';
-}
-
-export interface OutlookAPI {
-  /** 读取 [startKey, endKey]（含两端，YYYY-MM-DD）之间的日历条目，最多 62 天。 */
-  getEvents: (
-    startKey: string,
-    endKey: string,
-  ) => Promise<
-    | {
-        ok: true;
-        events: OutlookEvent[];
-        /** 没答复、日历里也没有的周期会议邀请的标题（没法展开，不计入） */
-        unresolvedInvites?: string[];
-        /** false：经典版 Outlook 没连上服务器，日历可能是旧的 */
-        connected?: boolean;
-      }
-    | { ok: false; error: string }
-  >;
-}
-
 declare global {
   interface Window {
     calendarAPI?: CalendarAPI;
-    outlookAPI?: OutlookAPI;
     aiAPI?: AiAPI;
     appAPI?: AppAPI;
     petAPI?: PetAPI;

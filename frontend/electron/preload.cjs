@@ -147,11 +147,6 @@ contextBridge.exposeInMainWorld('calendarAPI', {
   fetchIcs: (url) => ipcRenderer.invoke('calendar:fetch-ics', url),
 });
 
-// vtime 清单：主进程通过 Outlook COM 读取本机日历。
-contextBridge.exposeInMainWorld('outlookAPI', {
-  getEvents: (startKey, endKey) => ipcRenderer.invoke('outlook:events', startKey, endKey),
-});
-
 // 桌面台历窗口。
 contextBridge.exposeInMainWorld('deskAPI', {
   open: (route) => ipcRenderer.send('desk:open', String(route || '')),
