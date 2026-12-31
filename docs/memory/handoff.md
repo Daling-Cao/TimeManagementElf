@@ -1,9 +1,11 @@
 # 交接记录 / Handoff
 
 > 每个 agent 开工前先读这里，收工前更新这里。只写"现在"的状态，过时内容直接改掉。
-> 最后更新：2026-12-29（Claude，移除 vtime 清单）
+> 最后更新：2026-12-31（Claude，内置角色换成小白猫）
 
 ## 当前状态
+- 分支 `claude/time-manager-video-outline-225fe2`：内置默认角色由黄猫 `cat` 换成小白猫 `xiaobai`（1.5.0）。专注时显示坐在桌前敲电脑的动画（`focus.gif`）。随 v1.5.0 发布。应用图标仍是旧黄猫（源图 `src/pet/sprites.json`）。
+- 介绍视频（约 3 分钟）制作中：演示数据 `D:\elf-demo`（用 `ELF_USER_DATA_DIR` 启动），素材和 3 分钟无声粗剪在 `D:\elf-demo-video`（18 个镜头已录完，等 Daling 配旁白）。
 - 分支 `claude/remove-vtime-component-ae5eea`：移除 vtime 清单页及 Outlook COM 读取（原因见 decisions.md）。版本升到 1.4.2，已提交并本地打包（该 worktree 的 frontend/release/）；未推送、未合并、未打 tag。
 - 分支 `claude/window-snap-behavior-5eca85`：修复小猫吸附到被全屏软件挡住的窗口上。规则见 AGENTS.md「Free roam」，几何在 `electron/pet-visibility.cjs`。lint / test（120/120）/ build 通过，模拟和真实桌面快照已验证，Daling 试过开发版确认符合预期；版本升到 1.4.1，已本地打包（该 worktree 的 frontend/release/）并推送分支；未合并、未打 tag。
 - 版本：`frontend/package.json` = **1.4.2**（本分支），已同步至 `origin/main` **`e2d7803`**（PR #20 骨骼动画原型 `frontend/scripts/rig-proto/`）。

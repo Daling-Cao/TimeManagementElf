@@ -189,6 +189,25 @@ function consume(fig, foodId) {
   return true;
 }
 
+/**
+ * Moves the inventory of a retired figure to another one (added to what is already there).
+ * @returns {boolean} true when something was moved and saved
+ */
+function moveInventory(fromId, toId) {
+  const from = data.figures[fromId];
+  if (broken || !from || fromId === toId) return false;
+  const before = JSON.stringify(data);
+  for (const foodId of Object.keys(from)) {
+    const src = entry(fromId, foodId);
+    const dst = entry(toId, foodId);
+    for (const k of FIELDS) dst[k] += src[k];
+  }
+  delete data.figures[fromId];
+  if (save()) return true;
+  data = JSON.parse(before);
+  return false;
+}
+
 /** Adds an old cat-food.json inventory to figureId. @returns {boolean} true when saved */
 function importLegacy(old, figureId) {
   if (broken || !isObj(old)) return false;
@@ -248,4 +267,4 @@ function importLegacyFile(legacyFile, figureId) {
   return 'imported';
 }
 
-module.exports = { init, setFile, award, consume, snapshot, importLegacy, importLegacyFile, MAX_KEYS };
+module.exports = { init, setFile, award, consume, snapshot, moveInventory, importLegacy, importLegacyFile, MAX_KEYS };

@@ -28,9 +28,9 @@ function tmp(prefix) {
 }
 function builtinDir() {
   const dir = tmp('figbuiltin-');
-  fs.mkdirSync(path.join(dir, 'cat'));
-  fs.writeFileSync(path.join(dir, 'cat', 'figure.json'), JSON.stringify(fig({ id: 'cat', name: '像素橘猫' })));
-  fs.writeFileSync(path.join(dir, 'cat', 'walk.gif'), GIF);
+  fs.mkdirSync(path.join(dir, 'xiaobai'));
+  fs.writeFileSync(path.join(dir, 'xiaobai', 'figure.json'), JSON.stringify(fig({ id: 'xiaobai', name: '小白猫' })));
+  fs.writeFileSync(path.join(dir, 'xiaobai', 'walk.gif'), GIF);
   return dir;
 }
 
@@ -43,35 +43,35 @@ function setup() {
 }
 test.afterEach(() => figures.close());
 
-test('lists builtin first and resolves missing to cat', () => {
+test('lists builtin first and resolves missing to xiaobai', () => {
   setup();
   figures.installZip(pkg(fig({ id: 'aaa', name: 'A' })));
   const list = figures.list();
-  assert.deepEqual(list.map((f) => f.id), ['cat', 'aaa']);
+  assert.deepEqual(list.map((f) => f.id), ['xiaobai', 'aaa']);
   assert.equal(list[0].builtin, true);
-  assert.equal(list[0].baseUrl, './figures/cat/');
+  assert.equal(list[0].baseUrl, './figures/xiaobai/');
   assert.equal(list[1].builtin, false);
   assert.equal(list[1].baseUrl, 'elf-figure://figures/aaa/');
   assert.equal(figures.resolveId('aaa'), 'aaa');
-  assert.equal(figures.resolveId('nope'), 'cat');
+  assert.equal(figures.resolveId('nope'), 'xiaobai');
   assert.equal(figures.get('nope'), null);
 });
 
 test('edits are blocked on builtin', () => {
   setup();
   const msg = { message: '内置角色是只读的，请先复制一份' };
-  assert.throws(() => figures.update('cat', { name: 'x' }), msg);
-  assert.throws(() => figures.setActionFile('cat', 'walk', 'l', GIF, 'gif'), msg);
-  assert.throws(() => figures.clearActionFile('cat', 'walk', 'l'), msg);
-  assert.throws(() => figures.setFoodIcon('cat', 'x', GIF, 'gif'), msg);
-  assert.throws(() => figures.remove('cat'), msg);
+  assert.throws(() => figures.update('xiaobai', { name: 'x' }), msg);
+  assert.throws(() => figures.setActionFile('xiaobai', 'walk', 'l', GIF, 'gif'), msg);
+  assert.throws(() => figures.clearActionFile('xiaobai', 'walk', 'l'), msg);
+  assert.throws(() => figures.setFoodIcon('xiaobai', 'x', GIF, 'gif'), msg);
+  assert.throws(() => figures.remove('xiaobai'), msg);
 });
 
 test('importing a builtin id is renamed', () => {
   setup();
-  const info = figures.installZip(pkg(fig({ id: 'cat' })));
-  assert.equal(info.id, 'cat-2');
-  assert.equal(figures.get('cat').builtin, true);
+  const info = figures.installZip(pkg(fig({ id: 'xiaobai' })));
+  assert.equal(info.id, 'xiaobai-2');
+  assert.equal(figures.get('xiaobai').builtin, true);
 });
 
 test('update writes .local-edits; reinstall keeps a -mine copy', () => {
@@ -111,7 +111,7 @@ test('-mine id respects the 40-char limit', () => {
   figures.installZip(pkg(fig({ id: long })));
   figures.update(long, { size: 122 });
   figures.installZip(pkg(fig({ id: long })));
-  const ids = figures.list().map((f) => f.id).filter((i) => i !== long && i !== 'cat').sort();
+  const ids = figures.list().map((f) => f.id).filter((i) => i !== long && i !== 'xiaobai').sort();
   assert.deepEqual(ids, [`${'a'.repeat(33)}-mine-2`, `${'a'.repeat(35)}-mine`]);
 });
 
@@ -132,7 +132,7 @@ test('setActionFile / clearActionFile / setFoodIcon', () => {
 
 test('create copies a figure under a new id', () => {
   setup();
-  const info = figures.create({ copyFrom: 'cat', name: '我的猫' });
+  const info = figures.create({ copyFrom: 'xiaobai', name: '我的猫' });
   assert.match(info.id, /^my-[a-z0-9]+$/);
   assert.equal(info.name, '我的猫');
   assert.equal(info.builtin, false);
@@ -199,7 +199,7 @@ test('remove active falls back', () => {
   figures.installZip(pkg());
   assert.equal(figures.resolveId('demo'), 'demo');
   figures.remove('demo');
-  assert.equal(figures.resolveId('demo'), 'cat');
+  assert.equal(figures.resolveId('demo'), 'xiaobai');
 });
 
 test('watcher picks up a zip dropped into the inbox', async () => {

@@ -1,0 +1,229 @@
+{
+  "schemaVersion": 1,
+  "id": "xiaobai",
+  "name": "小白猫",
+  "version": "1.0.0",
+  "author": "",
+  "description": "内置默认角色",
+  "pixelated": true,
+  "size": 190,
+  "texts": {
+    "noun": "小白猫",
+    "feedMenu": "🍖 喂猫",
+    "teaseMenu": "🦋 逗猫模式"
+  },
+  "actions": {
+    "idle": {
+      "name": "闲置（呼吸）",
+      "files": {
+        "r": "idle.gif"
+      },
+      "motion": "none"
+    },
+    "walk": {
+      "name": "走路",
+      "files": {
+        "r": "walk.gif"
+      },
+      "motion": "none"
+    },
+    "run": {
+      "name": "奔跑",
+      "files": {
+        "r": "run.gif"
+      },
+      "motion": "none"
+    },
+    "jumpstart": {
+      "name": "起跳（蓄力）",
+      "files": {
+        "r": "jumpstart.gif"
+      },
+      "motion": "none"
+    },
+    "jumpair": {
+      "name": "空中",
+      "files": {
+        "r": "jumpair.gif"
+      },
+      "motion": "none"
+    },
+    "jumpland": {
+      "name": "落地",
+      "files": {
+        "r": "jumpland.gif"
+      },
+      "motion": "none"
+    },
+    "teasecrouch": {
+      "name": "准备扑（扭屁股）",
+      "files": {
+        "r": "teasecrouch.gif"
+      },
+      "motion": "none"
+    },
+    "play": {
+      "name": "调皮（蹬腿）",
+      "files": {
+        "r": "play.gif"
+      },
+      "motion": "none"
+    },
+    "sit": {
+      "name": "坐下发呆（歪头、甩尾）",
+      "files": {
+        "r": "sit.gif"
+      },
+      "motion": "none"
+    },
+    "teasewatch": {
+      "name": "盯着玩具（头跟着转）",
+      "files": {
+        "r": "teasewatch.gif"
+      },
+      "motion": "none"
+    },
+    "sleep": {
+      "name": "趴着睡（呼吸、抖耳朵）",
+      "files": {
+        "r": "sleep.gif"
+      },
+      "motion": "none"
+    },
+    "drag": {
+      "name": "被拎起来",
+      "files": {
+        "l": "drag.gif",
+        "r": "drag.gif"
+      },
+      "motion": "none"
+    },
+    "focus": {
+      "name": "专注（上班）",
+      "files": {
+        "l": "focus.gif",
+        "r": "focus.gif"
+      },
+      "motion": "none"
+    }
+  },
+  "slots": {
+    "walk": [
+      "walk"
+    ],
+    "run": [
+      "run"
+    ],
+    "jumpstart": [
+      "jumpstart"
+    ],
+    "jumpair": [
+      "jumpair"
+    ],
+    "jumpland": [
+      "jumpland"
+    ],
+    "sit": [
+      "sit"
+    ],
+    "fidget": [
+      "play"
+    ],
+    "sleep": [
+      "sleep"
+    ],
+    "teasewatch": [
+      "teasewatch"
+    ],
+    "teasecrouch": [
+      "teasecrouch"
+    ],
+    "pouncestart": [
+      "jumpstart"
+    ],
+    "pounceair": [
+      "jumpair"
+    ],
+    "pounceland": [
+      "jumpland"
+    ],
+    "drag": [
+      "drag"
+    ]
+  },
+  "behavior": {
+    "idle": [
+      "idle"
+    ],
+    "focus": [
+      "focus"
+    ],
+    "paused": [],
+    "break": [],
+    "celebrate": {
+      "actions": [
+        "play"
+      ],
+      "seconds": 6
+    },
+    "random": [
+      {
+        "actions": [
+          "play"
+        ],
+        "minMinutes": 30,
+        "maxMinutes": 45,
+        "seconds": 6
+      }
+    ],
+    "schedule": [
+      {
+        "from": "22:00",
+        "to": "07:00",
+        "actions": [
+          "sleep"
+        ]
+      }
+    ]
+  },
+  "foods": [
+    {
+      "id": "treat",
+      "name": "猫条",
+      "unit": "根",
+      "emoji": "🐟",
+      "servingsPerUnit": 1,
+      "earnedBy": [
+        {
+          "trigger": "pomodoro",
+          "amount": 1
+        }
+      ],
+      "eat": [],
+      "eatSeconds": 5,
+      "done": [],
+      "toastEat": "吧唧吧唧~ 好吃! 🐟",
+      "toastEmpty": "没有猫条啦，写完番茄钟工作记录就有 🐟",
+      "builtinArt": "treat"
+    },
+    {
+      "id": "kibble",
+      "name": "猫粮",
+      "unit": "包",
+      "emoji": "🥣",
+      "servingsPerUnit": 2,
+      "earnedBy": [
+        {
+          "trigger": "task",
+          "amount": 1
+        }
+      ],
+      "eat": [],
+      "eatSeconds": 5,
+      "done": [],
+      "toastEat": "嘎吱嘎吱~ 🥣",
+      "toastEmpty": "没有猫粮啦，完成一个任务就有 🥣",
+      "builtinArt": "kibble"
+    }
+  ]
+}

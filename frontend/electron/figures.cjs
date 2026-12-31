@@ -13,11 +13,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const log = require('./logger.cjs');
-const { SCHEMA_VERSION, IMAGE_EXTS, MAX_ZIP_BYTES, cleanFigure, cleanText, isImageFileName } = require('./figure-schema.cjs');
+const { DEFAULT_FIGURE_ID, SCHEMA_VERSION, IMAGE_EXTS, MAX_ZIP_BYTES, cleanFigure, cleanText, isImageFileName } = require('./figure-schema.cjs');
 const { readPackage, writeFigureDir, exportFigure, isImage, targetId, MAX_FILE_BYTES } = require('./figure-package.cjs');
 
 const SCHEME = 'elf-figure';
-const FALLBACK_ID = 'cat';
 const FIGURE_ID_RE = /^[a-z0-9-]{3,40}$/;
 const ACTION_ID_RE = /^[A-Za-z0-9_-]{1,32}$/;
 const LOCAL_EDITS = '.local-edits';
@@ -206,7 +205,7 @@ function get(id) {
 }
 
 function resolveId(id) {
-  return get(id) ? id : FALLBACK_ID;
+  return get(id) ? id : DEFAULT_FIGURE_ID;
 }
 
 function folder(id) {
