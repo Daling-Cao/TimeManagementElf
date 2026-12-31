@@ -6,7 +6,7 @@ const path = require('node:path');
 const { migrateThemes, legacyThemeToFigureId } = require('../figure-migrate.cjs');
 
 const FIXTURE = path.join(__dirname, 'fixtures', 'pet-themes');
-const CAT_DIR = path.join(__dirname, '..', '..', 'public', 'figures', 'cat');
+const CAT_DIR = path.join(__dirname, '..', '..', 'public', 'figures', 'xiaobai');
 
 function setup() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'figmig-'));
@@ -30,7 +30,7 @@ test('migrates 小白猫-shaped theme', () => {
     assert.equal(fig.name, '小白猫');
     assert.equal(fig.size, 190);
     assert.equal(fig.version, '1.0.0');
-    assert.equal(fig.texts.noun, '小猫');
+    assert.equal(fig.texts.noun, '小白猫');
     assert.deepEqual(fig.slots.jumpstart, ['jumpstart']);
     assert.deepEqual(fig.actions.jumpstart.files, { l: 'act-jumpstart-l-mwp9t36t.gif' });
     assert.deepEqual(fig.actions.walk.files, { l: 'act-walk-l-mwnrbi0o.gif', r: 'act-walk-r-mwnrbka1.gif' });
@@ -49,7 +49,7 @@ test('migrates 小白猫-shaped theme', () => {
   }
 });
 
-test('missing standard upload falls back to the cat gif', () => {
+test('missing standard upload falls back to the built-in gif', () => {
   const { tmp, oldRoot, figuresRoot } = setup();
   try {
     const tj = path.join(oldRoot, 'custom-abcd1234', 'theme.json');
@@ -59,8 +59,8 @@ test('missing standard upload falls back to the cat gif', () => {
     migrateThemes({ oldRoot, figuresRoot, catDir: CAT_DIR });
     const dir = path.join(figuresRoot, 'custom-abcd1234');
     const fig = JSON.parse(fs.readFileSync(path.join(dir, 'figure.json'), 'utf8'));
-    assert.deepEqual(fig.actions.play.files, { l: 'play.gif' });
-    assert.ok(fs.existsSync(path.join(dir, 'play.gif')));
+    assert.deepEqual(fig.actions.play.files, { r: 'builtin-play.gif' });
+    assert.ok(fs.existsSync(path.join(dir, 'builtin-play.gif')));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -96,9 +96,9 @@ test('second run is a no-op', () => {
 });
 
 test('legacyThemeToFigureId', () => {
-  assert.equal(legacyThemeToFigureId('pixel'), 'cat');
-  assert.equal(legacyThemeToFigureId('pixel-gif'), 'cat');
-  assert.equal(legacyThemeToFigureId(''), 'cat');
+  assert.equal(legacyThemeToFigureId('pixel'), 'xiaobai');
+  assert.equal(legacyThemeToFigureId('pixel-gif'), 'xiaobai');
+  assert.equal(legacyThemeToFigureId(''), 'xiaobai');
   assert.equal(legacyThemeToFigureId('custom-abc123'), 'custom-abc123');
 });
 
@@ -139,11 +139,22 @@ test('partial behavior: missing / invalid fields get the old defaults, the rest 
   assert.deepEqual(migrateEdited((t) => (t.behavior.random = [])).behavior.random, []);
 });
 
-test('pixelated is set when a standard state comes from the built-in cat', () => {
+test('pixelated is set when a standard state comes from the built-in figure', () => {
   const fig = migrateEdited((t) => {
     t.pixelated = false;
     delete t.files.play;
   });
   assert.equal(fig.pixelated, true);
   assert.equal(migrateEdited((t) => (t.pixelated = false)).pixelated, false);
+});
+
+test('missing focus / celebrate use what the built-in figure does then, without clobbering uploads', () => {
+  const fig = migrateEdited((t) => {
+    delete t.files.focus;
+    delete t.files.celebrate;
+  });
+  assert.deepEqual(fig.actions.focus.files, { l: 'builtin-focus.gif', r: 'builtin-focus.gif' });
+  assert.deepEqual(fig.actions.celebrate.files, { r: 'builtin-play.gif' });
+  assert.equal(fig.actions.focus.name, '专注');
+  assert.ok(fig.actions.play.files.l && !fig.actions.play.files.l.startsWith('builtin-'));
 });

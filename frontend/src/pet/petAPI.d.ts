@@ -48,7 +48,7 @@ export type FigurePatch = Partial<Omit<Figure, 'schemaVersion' | 'id'>>;
 /** 角色包：设置页和宠物窗口都会用到。 */
 export interface FiguresAPI {
   list: () => Promise<FigureInfo[]>;
-  /** 当前选中的角色 id（不存在时已回退到 'cat'） */
+  /** 当前选中的角色 id（不存在时已回退到内置默认角色 'xiaobai'） */
   getSelected: () => Promise<string>;
   /** 切换到这个角色（主进程记住选择，写入 app-settings.json） */
   select: (id: string) => void;

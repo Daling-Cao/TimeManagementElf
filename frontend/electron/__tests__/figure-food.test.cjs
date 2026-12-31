@@ -225,3 +225,18 @@ test('importLegacyFile: missing / invalid / unwritable inventory', () => {
   assert.equal(food.importLegacyFile(keep, 'cat'), 'retry');
   assert.ok(fs.existsSync(keep));
 });
+
+test('moveInventory adds a retired figure to the new one, once', () => {
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'figfood-')), 'figure-food.json');
+  fs.writeFileSync(f, JSON.stringify({
+    awarded: ['task:a'],
+    figures: { cat: { treat: { units: 3, fed: 1 } }, xiaobai: { treat: { units: 2 } }, mine: { treat: { units: 9 } } },
+  }));
+  food.init(f);
+  assert.equal(food.moveInventory('cat', 'xiaobai'), true);
+  assert.equal(food.moveInventory('cat', 'xiaobai'), false);
+  const saved = JSON.parse(fs.readFileSync(f, 'utf8'));
+  assert.deepEqual(Object.keys(saved.figures).sort(), ['mine', 'xiaobai']);
+  assert.deepEqual(saved.figures.xiaobai.treat, { units: 5, servings: 0, earned: 0, fed: 1 });
+  assert.deepEqual(saved.awarded, ['task:a']);
+});

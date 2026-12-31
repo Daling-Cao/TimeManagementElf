@@ -29,16 +29,16 @@ const LEGACY_THEME_AT_LOAD: string = (() => {
 /** 情境列表（主进程和页面共用）。 */
 const REGISTRY = slotsData as SlotRegistry;
 
-/** 主进程发来当前角色之前先显示内置 cat 的闲置动作。 */
+/** 主进程发来当前角色之前先显示内置小白猫的闲置动作。 */
 const BOOT_INFO: FigureInfo = {
-  id: 'cat',
+  id: 'xiaobai',
   name: '',
   version: '',
   builtin: true,
-  baseUrl: './figures/cat/',
+  baseUrl: './figures/xiaobai/',
   figure: {
     schemaVersion: 1,
-    id: 'cat',
+    id: 'xiaobai',
     name: '',
     version: '',
     author: '',
@@ -46,7 +46,7 @@ const BOOT_INFO: FigureInfo = {
     pixelated: true,
     size: 190,
     texts: { noun: '小猫', feedMenu: '', teaseMenu: '' },
-    actions: { idle: { name: '闲置', files: { l: 'idle.gif' }, motion: 'breathe' } },
+    actions: { idle: { name: '闲置', files: { r: 'idle.gif' }, motion: 'none' } },
     slots: {},
     behavior: {
       idle: ['idle'],
@@ -204,7 +204,7 @@ const DesktopPet = () => {
   const [satisfied, setSatisfied] = useState<{ action: string | null } | null>(null);
   const satisfiedTimer = useRef<number | undefined>(undefined);
   const [food, setFood] = useState<Inventory | null>(null);
-  // 当前角色（主进程发来）；null = 还没收到，先显示内置 cat
+  // 当前角色（主进程发来）；null = 还没收到，先显示内置小白猫
   const [figureInfo, setFigureInfo] = useState<FigureInfo | null>(null);
   const [brokenUrls, setBrokenUrls] = useState<ReadonlySet<string>>(() => new Set());
   const info = figureInfo ?? BOOT_INFO;

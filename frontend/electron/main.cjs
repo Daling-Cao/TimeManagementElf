@@ -20,7 +20,7 @@ const ai = require('./ai.cjs');
 const figures = require('./figures.cjs');
 const figureFood = require('./figure-food.cjs');
 const { migrateThemes, legacyThemeToFigureId } = require('./figure-migrate.cjs');
-const { TRIGGERS, MAX_ZIP_BYTES } = require('./figure-schema.cjs');
+const { DEFAULT_FIGURE_ID, TRIGGERS, MAX_ZIP_BYTES } = require('./figure-schema.cjs');
 const FIGURE_SLOTS = require('./figure-slots.json');
 const roam = require('./pet-roam.cjs');
 const toy = require('./tease-toy.cjs');
@@ -52,7 +52,7 @@ let mainWindow = null;
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 
 const PREVIEW_ACTION_MS = 6500;
-// 旧库存等宠物页上报旧主题选择，最多等这么久，之后归到内置 cat。
+// 旧库存等宠物页上报旧主题选择，最多等这么久，之后归到内置默认角色。
 const LEGACY_INVENTORY_TIMEOUT_MS = 30_000;
 const ACTION_ID_RE = /^[A-Za-z0-9_-]{1,32}$/;
 const SLOT_IDS = FIGURE_SLOTS.slots.map((s) => s.id);
@@ -572,7 +572,7 @@ function setRoamEnabled(enabled) {
 }
 
 // ---------- 角色（figure） ----------
-// 当前角色 id 存在 app-settings.json 的 figureId；不存在（被删 / 换了数据文件夹）时回退到内置 cat。
+// 当前角色 id 存在 app-settings.json 的 figureId；不存在（被删 / 换了数据文件夹）时回退到内置默认角色。
 let lastSelectedFigureId = '';
 let legacyInventoryTimer = null;
 
@@ -746,7 +746,7 @@ function legacyThemesRoot() {
 }
 
 /**
- * 旧 cat-food.json 的库存归到宠物页上报的旧主题对应的角色（30 秒没上报就归到 cat）。
+ * 旧 cat-food.json 的库存归到宠物页上报的旧主题对应的角色（30 秒没上报就归到内置默认角色）。
  * 只看本机的 pendingLegacyInventory（app-settings.json，每台电脑一份）；导入成功后
  * cat-food.json 改名为 cat-food.json.imported，所以设置被清掉也不会重复导入，
  * 而共用数据文件夹的另一台电脑仍会导入它自己的 cat-food.json。
@@ -757,9 +757,9 @@ function finishLegacyInventory(themeId) {
   if (!readSettings().pendingLegacyInventory) return;
   const legacyId = legacyThemeToFigureId(themeId);
   // 旧主题这次没迁移成功（pet-themes 还在）：自定义主题对应的角色还不存在，或者没等到上报，
-  // 都先不归到 cat，下次启动迁移重试后再处理。
+  // 都先不归到默认角色，下次启动迁移重试后再处理。
   const migrationPending = fs.existsSync(legacyThemesRoot());
-  if (migrationPending && (!themeId || (legacyId !== 'cat' && !figures.get(legacyId)))) {
+  if (migrationPending && (!themeId || (legacyId !== DEFAULT_FIGURE_ID && !figures.get(legacyId)))) {
     log.warn('figure-food', 'Legacy inventory kept pending until the old theme is migrated', { themeId });
     return;
   }
@@ -774,6 +774,12 @@ function finishLegacyInventory(themeId) {
   syncSelectedFigure();
 }
 
+/** 以前的内置角色 cat（像素橘猫）已换成小白猫：它名下的猫条 / 猫粮转给小白猫。用户自己装的 cat 不动。 */
+function adoptRetiredCatFood() {
+  if (figures.get('cat')) return;
+  if (figureFood.moveInventory('cat', DEFAULT_FIGURE_ID)) log.info('figure-food', 'Moved the retired cat inventory');
+}
+
 /** 启动：角色仓库 → 一次性迁移旧主题 → 库存。 */
 function initFigures(dataRoot) {
   const builtinDir = figuresBuiltinDir();
@@ -784,7 +790,7 @@ function initFigures(dataRoot) {
       const { migrated } = migrateThemes({
         oldRoot,
         figuresRoot: path.join(dataRoot, 'figures'),
-        catDir: path.join(builtinDir, 'cat'),
+        catDir: path.join(builtinDir, DEFAULT_FIGURE_ID),
         log: { warn: (message) => log.warn('figure-migrate', String(message)) },
       });
       log.info('figure-migrate', 'Old custom themes migrated', { migrated });
@@ -802,6 +808,7 @@ function initFigures(dataRoot) {
     if (Object.keys(patch).length > 0) writeSettings(patch);
   }
   figureFood.init(figureFoodFile(dataRoot));
+  adoptRetiredCatFood();
   lastSelectedFigureId = figures.resolveId(readSettings().figureId);
   if (readSettings().pendingLegacyInventory) {
     legacyInventoryTimer = setTimeout(() => finishLegacyInventory(''), LEGACY_INVENTORY_TIMEOUT_MS);
@@ -813,6 +820,7 @@ function moveFiguresToRoot(dataRoot) {
   try {
     figures.setRoot(dataRoot);
     figureFood.setFile(figureFoodFile(dataRoot));
+    adoptRetiredCatFood();
   } catch (error) {
     log.error('figures', 'Could not switch figures to the new data folder', { dataRoot, error });
   }

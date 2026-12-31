@@ -8,6 +8,8 @@ const SCHEMA_VERSION = 1;
 const TRIGGERS = ['pomodoro', 'task', 'sprint'];
 const MOTIONS = ['none', 'breathe', 'bob', 'cheer', 'hop'];
 const SLOT_IDS = SLOTS.slots.map((s) => s.id);
+/** 内置默认角色：没选角色、或选中的角色不见了时用它。 */
+const DEFAULT_FIGURE_ID = 'xiaobai';
 const BUILTIN_ART = ['treat', 'kibble'];
 
 const MIN_SIZE = 60;
@@ -212,6 +214,7 @@ module.exports = {
   MAX_FILES,
   MAX_ZIP_BYTES,
   isImageFileName,
+  DEFAULT_FIGURE_ID,
   cleanFigure,
   clampNumber,
   cleanText,

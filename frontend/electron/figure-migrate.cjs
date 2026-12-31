@@ -3,7 +3,7 @@
 // 旧数据不删除：全部成功后把 oldRoot 重命名为 oldRoot + '.migrated'。
 const fs = require('node:fs');
 const path = require('node:path');
-const { cleanFigure, SLOT_IDS, MOTIONS } = require('./figure-schema.cjs');
+const { DEFAULT_FIGURE_ID, cleanFigure, SLOT_IDS, MOTIONS } = require('./figure-schema.cjs');
 // 旧动作库（pet-actions.json）里动作的显示名，仅迁移时给旧槽位起名用。
 const LEGACY_ACTION_NAMES = {
   walk: '走路', run: '奔跑', climb: '爬墙 / 倒挂行走', jumpstart: '起跳', jumpair: '空中', jumpland: '落地',
@@ -12,13 +12,13 @@ const LEGACY_ACTION_NAMES = {
   pounceland: '扑完落地', eattreat: '吃猫条', eatkibble: '吃猫粮', eatdone: '吃完满足', drag: '被拎起来',
 };
 
-const STANDARD = ['idle', 'focus', 'celebrate', 'play'];
+const STANDARD = { idle: '闲置', focus: '专注', celebrate: '庆祝', play: '调皮' };
 const ACT_RE = /^act-([a-z]{2,16})-([lr])$/;
 const FOOD_EAT = { eattreat: 'treat', eatkibble: 'kibble' };
 
 function legacyThemeToFigureId(themeId) {
   const id = String(themeId || '');
-  return id.startsWith('custom-') ? id : 'cat';
+  return id.startsWith('custom-') ? id : DEFAULT_FIGURE_ID;
 }
 
 function readJson(file) {
@@ -47,20 +47,32 @@ function convert(theme, cat, themeDir, catDir) {
   };
   const motionOf = (key, fallback) => (MOTIONS.includes(motions[key]) ? motions[key] : fallback);
 
-  // 标准状态：没上传的用猫包里的动画（像素画，所以这时要 pixelated）
+  // 标准状态：没上传的用内置角色在同样情况下的动画（像素画，所以这时要 pixelated）。
+  // 保留左 / 右；文件名加前缀，免得和用户上传的同名文件混在一起。
   let usesCatArt = false;
-  for (const id of STANDARD) {
-    const base = cat.actions[id];
-    let name = uploaded(id);
-    if (name) addFile(name, path.join(themeDir, name));
-    else if (base && base.files.l) {
-      name = base.files.l;
-      addFile(name, path.join(catDir, name));
-      usesCatArt = true;
+  const builtinAction = {
+    idle: cat.behavior.idle[0],
+    focus: cat.behavior.focus[0],
+    celebrate: cat.behavior.celebrate.actions[0],
+    play: 'play',
+  };
+  for (const [id, label] of Object.entries(STANDARD)) {
+    const base = cat.actions[builtinAction[id]];
+    const name = uploaded(id);
+    const stateFiles = {};
+    if (name) {
+      stateFiles.l = name;
+      addFile(name, path.join(themeDir, name));
+    } else if (base) {
+      for (const [side, file] of Object.entries(base.files)) {
+        stateFiles[side] = `builtin-${file}`;
+        addFile(stateFiles[side], path.join(catDir, file));
+        usesCatArt = true;
+      }
     }
     actions[id] = {
-      name: base ? base.name : id,
-      files: name ? { l: name } : {},
+      name: label,
+      files: stateFiles,
       motion: motionOf(id, base ? base.motion : 'none'),
     };
     if (sizes[id] !== undefined) actions[id].size = sizes[id];
@@ -71,8 +83,7 @@ function convert(theme, cat, themeDir, catDir) {
     if (!s || typeof s.id !== 'string') continue;
     const up = uploaded(s.id);
     if (up) addFile(up, path.join(themeDir, up));
-    const name = up || actions.idle.files.l;
-    actions[s.id] = { name: s.name || s.id, files: name ? { l: name } : {}, motion: motionOf(s.id, 'none') };
+    actions[s.id] = { name: s.name || s.id, files: up ? { l: up } : { ...actions.idle.files }, motion: motionOf(s.id, 'none') };
     if (sizes[s.id] !== undefined) actions[s.id].size = sizes[s.id];
   }
 
@@ -99,7 +110,7 @@ function convert(theme, cat, themeDir, catDir) {
   const fidget = ['lick', 'stretch'].filter((x) => actIds.has(x));
   if (fidget.length) slots.fidget = fidget;
 
-  // 食物：沿用猫包；旧的吃东西动作接到对应食物上
+  // 食物：沿用内置角色；旧的吃东西动作接到对应食物上
   const foods = JSON.parse(JSON.stringify(cat.foods || []));
   for (const [actId, foodId] of Object.entries(FOOD_EAT)) {
     const food = foods.find((f) => f.id === foodId);

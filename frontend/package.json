@@ -1,7 +1,7 @@
 {
   "name": "frontend",
   "private": true,
-  "version": "1.4.2",
+  "version": "1.5.0",
   "description": "时间管理小精灵：番茄钟、任务管理与像素桌面宠物",
   "author": "TimeManagementElf",
   "type": "module",
@@ -17,7 +17,6 @@
     "icon:build": "node scripts/build-app-icon.mjs",
     "dist:win": "npm run icon:build && npm run build && electron --version && node scripts/package-windows.mjs",
     "themes:preview": "node scripts/preview-sprites.mjs",
-    "themes:gif": "node scripts/build-gif-theme.mjs",
     "test": "node --test \"electron/__tests__/*.test.cjs\" \"tests/*.test.ts\""
   },
   "dependencies": {

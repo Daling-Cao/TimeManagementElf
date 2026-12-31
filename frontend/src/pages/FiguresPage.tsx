@@ -12,7 +12,7 @@ import { confirmDialog } from '../core/services/dialogs';
 import type { FigureInfo } from '../pet/figure';
 import type { FigureResult } from '../pet/petAPI';
 
-const FALLBACK_ID = 'cat';
+const FALLBACK_ID = 'xiaobai';
 const SCALES = [0.3, 0.4, 0.5, 0.75, 1, 1.5];
 
 type Message = { text: string; error?: boolean };

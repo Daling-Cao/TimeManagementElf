@@ -1,5 +1,5 @@
-/** 内置角色 cat 的闲置 GIF（相对 pet.html）：素材坏了或还没有角色时显示它。 */
-export const FALLBACK_URL = './figures/cat/idle.gif';
+/** 内置角色小白猫的闲置 GIF（相对 pet.html）：素材坏了或还没有角色时显示它。 */
+export const FALLBACK_URL = './figures/xiaobai/idle.gif';
 
 interface PetViewProps {
   /** 动作的文件地址（actionSource）；null = 没有可用文件，显示内置小猫。 */
