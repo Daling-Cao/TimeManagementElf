@@ -50,7 +50,7 @@
 
 #### 1. 克隆项目
 ```bash
-git clone https://github.com/yourusername/TimeManagementElf.git
+git clone https://github.com/Daling-Cao/TimeManagementElf.git
 cd TimeManagementElf
 ```
 
@@ -221,7 +221,7 @@ railway up
 
 ## 👨‍💻 作者
 
-Your Name - [@yourhandle](https://github.com/yourhandle)
+Daling Cao - [@Daling-Cao](https://github.com/Daling-Cao)
 
 ## 🙏 致谢
 
@@ -232,8 +232,8 @@ Your Name - [@yourhandle](https://github.com/yourhandle)
 
 ## 📞 联系方式
 
-- 项目链接: [https://github.com/yourusername/TimeManagementElf](https://github.com/yourusername/TimeManagementElf)
-- 问题反馈: [Issues](https://github.com/yourusername/TimeManagementElf/issues)
+- 项目链接: [https://github.com/Daling-Cao/TimeManagementElf](https://github.com/Daling-Cao/TimeManagementElf)
+- 问题反馈: [Issues](https://github.com/Daling-Cao/TimeManagementElf/issues)
 
 ---
 

@@ -81,7 +81,7 @@
 
 ## 链接
 
-- [项目主页](https://github.com/yourusername/TimeManagementElf)
-- [问题反馈](https://github.com/yourusername/TimeManagementElf/issues)
+- [项目主页](https://github.com/Daling-Cao/TimeManagementElf)
+- [问题反馈](https://github.com/Daling-Cao/TimeManagementElf/issues)
 - [贡献指南](CONTRIBUTING.md)
 
