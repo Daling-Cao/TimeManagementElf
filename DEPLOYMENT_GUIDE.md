@@ -100,7 +100,7 @@ cd dist
 git init
 git add -A
 git commit -m 'deploy'
-git push -f git@github.com:yourusername/TimeManagementElf.git master:gh-pages
+git push -f git@github.com:Daling-Cao/TimeManagementElf.git master:gh-pages
 cd -
 ```
 

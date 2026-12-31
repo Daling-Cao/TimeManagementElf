@@ -294,9 +294,8 @@ npm run start:dev
 
 ## 📞 联系方式
 
-- 项目地址: https://github.com/yourusername/TimeManagementElf
-- 问题反馈: https://github.com/yourusername/TimeManagementElf/issues
-- 邮箱: your.email@example.com
+- 项目地址: https://github.com/Daling-Cao/TimeManagementElf
+- 问题反馈: https://github.com/Daling-Cao/TimeManagementElf/issues
 
 ## 🙏 致谢
 
