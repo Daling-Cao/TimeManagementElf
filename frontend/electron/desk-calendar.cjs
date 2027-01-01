@@ -7,6 +7,7 @@
 
 const path = require('node:path');
 const { BrowserWindow, Menu, powerMonitor, screen } = require('electron');
+const { clampToArea } = require('./desk-geometry.cjs');
 
 const WIDTH = 320;
 const HEIGHT = 384; // 收起事项时，接近方形
@@ -76,7 +77,7 @@ function cornerPos() {
   return { x: area.x + area.width - width - MARGIN, y: area.y + area.height - height - MARGIN };
 }
 
-/** 记住的位置；那块屏幕已经不在了（拔了显示器）就回到右下角。 */
+/** 记住的位置（伸出屏幕的部分推回来）；那块屏幕已经不在了（拔了显示器）就回到右下角。 */
 function startPos() {
   const saved = opts.getSettings().deskCalendarPos;
   if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
@@ -85,7 +86,10 @@ function startPos() {
     const reachable =
       bounds.x + bounds.width > area.x + 40 && bounds.x < area.x + area.width - 40 &&
       bounds.y >= area.y - 10 && bounds.y < area.y + area.height - 60;
-    if (reachable) return { x: bounds.x, y: bounds.y };
+    if (reachable) {
+      const { x, y } = clampToArea(bounds, area);
+      return { x, y };
+    }
   }
   return cornerPos();
 }
@@ -123,7 +127,11 @@ function create() {
   });
   keepOnTop(current);
   current.on('moved', () => {
-    const { x, y } = current.getBounds();
+    // 拖到屏幕边上时不让它伸出去，否则那一侧的边框和留白会被切掉
+    const bounds = current.getBounds();
+    const inside = clampToArea(bounds, screen.getDisplayMatching(bounds).workArea);
+    const { x, y } = inside;
+    if (x !== bounds.x || y !== bounds.y) current.setBounds(inside);
     opts.writeSettings({ deskCalendarPos: { x, y: y + lift } });
   });
   // Win+D 等把它最小化时恢复
