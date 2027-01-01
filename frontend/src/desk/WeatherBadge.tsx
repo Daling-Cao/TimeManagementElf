@@ -67,7 +67,12 @@ export default function WeatherBadge({ day, today }: { day: string; today: strin
   return (
     <>
       {body && (
-        <button type="button" className="weather" title="点击设置天气城市" onClick={() => setEditing(!editing)}>
+        <button
+          type="button"
+          className="weather"
+          title={weather?.mode === 'auto' ? '位置按网络 IP 估计，可能不准。点击指定城市' : '点击设置天气城市'}
+          onClick={() => setEditing(!editing)}
+        >
           {body}
         </button>
       )}
