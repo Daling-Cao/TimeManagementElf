@@ -9,6 +9,7 @@ export default function WeatherBadge({ day, today }: { day: string; today: strin
   const [editing, setEditing] = useState(false);
   const [city, setCity] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     const api = window.deskAPI;
@@ -27,7 +28,8 @@ export default function WeatherBadge({ day, today }: { day: string; today: strin
 
   const choose = async (choice: string) => {
     setError('');
-    const next = await window.deskAPI?.setWeather(choice);
+    setBusy(true);
+    const next = await window.deskAPI?.setWeather(choice).finally(() => setBusy(false));
     if (!next) return;
     if (next.error) {
       setError(next.error);
@@ -45,6 +47,13 @@ export default function WeatherBadge({ day, today }: { day: string; today: strin
 
   const forecast = weather?.days?.[day];
   const current = day === today ? weather?.now : undefined;
+  const status = busy
+    ? '正在查询…'
+    : weather?.mode === 'off'
+      ? '现在：不显示天气'
+      : weather?.place
+        ? `现在：${weather.place}（${weather.mode === 'auto' ? '自动定位，可能不准' : '手动指定'}）`
+        : '';
   let body = null;
   if (weather?.error) {
     body = <span className="w-sub">天气暂不可用</span>;
@@ -85,19 +94,21 @@ export default function WeatherBadge({ day, today }: { day: string; today: strin
             onChange={(e) => setCity(e.target.value)}
             onKeyDown={(e) => e.key === 'Escape' && setEditing(false)}
           />
-          <button type="submit">确定</button>
+          <button type="submit" disabled={busy || !city.trim()}>
+            确定
+          </button>
           <div>
-            <button type="button" onClick={() => void choose('auto')}>
+            <button type="button" disabled={busy} onClick={() => void choose('auto')}>
               自动定位
             </button>
-            <button type="button" onClick={() => void choose('off')}>
+            <button type="button" disabled={busy} onClick={() => void choose('off')}>
               不显示天气
             </button>
             <button type="button" onClick={() => setEditing(false)}>
               取消
             </button>
           </div>
-          {error && <p>{error}</p>}
+          {error && !busy ? <p className="error">{error}</p> : status && <p>{status}</p>}
         </form>
       )}
     </>

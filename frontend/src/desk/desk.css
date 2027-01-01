@@ -74,6 +74,11 @@ figure {
   -webkit-app-region: drag;
   cursor: move;
 }
+/* 天气设置框盖在这两块上面：拖动区域会抢走点击，打开时先停用拖动 */
+.page:has(.weather-edit) :is(header, figure) {
+  -webkit-app-region: no-drag;
+  cursor: default;
+}
 header {
   display: flex;
   align-items: center;
@@ -293,15 +298,19 @@ figcaption {
   font: 12px system-ui, 'Microsoft YaHei', sans-serif;
 }
 .weather-edit input {
-  flex: 1;
+  flex: 1 1 180px; /* 和「确定」占满第一行，其余按钮换到下一行 */
   min-width: 0;
   padding: 3px 6px;
   border: 1px solid #d9ccb0;
   border-radius: 4px;
   font: inherit;
 }
+.weather-edit div {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
 .weather-edit button {
-  margin-right: 4px;
   padding: 3px 8px;
   border: 1px solid #d9ccb0;
   border-radius: 4px;
@@ -310,9 +319,19 @@ figcaption {
   font: inherit;
   cursor: pointer;
 }
+.weather-edit button:hover:not(:disabled) {
+  background: #efe6d2;
+}
+.weather-edit button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
 .weather-edit p {
   width: 100%;
   margin: 0;
+  color: #7a6a55;
+}
+.weather-edit p.error {
   color: #a5382c;
 }
 .toggle {

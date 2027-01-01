@@ -4,7 +4,8 @@
 > 最后更新：2027-01-01（Claude，台历不再伸出屏幕）
 
 ## 当前状态
-- 分支 `claude/date-layout-spacing-f56b8d`：台历拖到屏幕边上会伸出去、右侧留白被切掉，现在启动和拖动后都会推回屏幕内（`electron/desk-geometry.cjs`）；自动定位的天气提示注明“按网络 IP 估计”。lint / test（115/115）/ build 通过，真实 Electron 已验证；随 v1.4.3 发布（版本号由 Daling 指定；1.5.1 曾合入 main 但已撤回，v1.5.0 保留，所以 1.4.3 比它新）。Daling 本机装的是 1.5.1，代码相同。
+- 分支 `claude/desk-weather-form`：修复台历天气设置框（输入框被挤成 14px；画的拖动区域抢走全部点击，见 `desk.css` 的 `.page:has(.weather-edit)`）。lint / test（115/115）/ build 通过，真实 Electron 已验证；随 v1.4.4 发布。
+- 分支 `claude/date-layout-spacing-f56b8d`：台历拖到屏幕边上会伸出去、右侧留白被切掉，现在启动和拖动后都会推回屏幕内（`electron/desk-geometry.cjs`）；自动定位的天气提示注明“按网络 IP 估计”。lint / test（115/115）/ build 通过，真实 Electron 已验证；随 v1.4.3 发布（版本号由 Daling 指定；1.5.1 曾合入 main 但已撤回，v1.5.0 保留，所以 1.4.3 比它新）。
 - 分支 `claude/time-manager-video-outline-225fe2`：内置默认角色由黄猫 `cat` 换成小白猫 `xiaobai`（1.5.0）。专注时显示坐在桌前敲电脑的动画（`focus.gif`）。随 v1.5.0 发布。应用图标仍是旧黄猫（源图 `src/pet/sprites.json`）。
 - 介绍视频（约 3 分钟）制作中：演示数据 `D:\elf-demo`（用 `ELF_USER_DATA_DIR` 启动），素材和 3 分钟无声粗剪在 `D:\elf-demo-video`（18 个镜头已录完，等 Daling 配旁白）。
 - 分支 `claude/remove-vtime-component-ae5eea`：移除 vtime 清单页及 Outlook COM 读取（原因见 decisions.md）。版本升到 1.4.2，已提交并本地打包（该 worktree 的 frontend/release/）；未推送、未合并、未打 tag。
